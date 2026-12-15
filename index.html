@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html data-offline="75cfacd9366d" lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://cloud.umami.is; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://cloud.umami.is; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#5cbfe0">
@@ -91,6 +91,7 @@
 }
 </script>
 <link rel="stylesheet" href="styles.css">
+<link rel="modulepreload" href="src/air.js">
 <link rel="modulepreload" href="src/analytics.js">
 <link rel="modulepreload" href="src/audio.js">
 <link rel="modulepreload" href="src/cast.js">
@@ -98,7 +99,9 @@
 <link rel="modulepreload" href="src/config.js">
 <link rel="modulepreload" href="src/duel.js">
 <link rel="modulepreload" href="src/engine.js">
+<link rel="modulepreload" href="src/flyers.js">
 <link rel="modulepreload" href="src/input.js">
+<link rel="modulepreload" href="src/install.js">
 <link rel="modulepreload" href="src/main.js">
 <link rel="modulepreload" href="src/pen.js">
 <link rel="modulepreload" href="src/render.js">
@@ -160,10 +163,12 @@
       <button type="button" data-toggle="sound"></button>
       <button type="button" data-toggle="easy"></button>
       <button type="button" data-toggle="stats"></button>
+      <button type="button" id="btn-install" hidden>התקנת המשחק</button>
       <button type="button" data-solo hidden>משחק רגיל</button>
       <a href="guide.html">איך משחקים</a>
       <a href="privacy.html">פרטיות</a>
     </div>
+    <p id="install-hint" class="hint" role="status" hidden></p>
     <p id="easy-hint" class="hint" role="status" hidden>רחוב איטי יותר, ולחיצה על מקום זורקת אליו. השיא נפרד.</p>
   </section>
 

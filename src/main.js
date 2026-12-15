@@ -7,6 +7,7 @@ import { createAnalytics } from './analytics.js';
 import { audio } from './audio.js';
 import { readDuel, writeDuel, duelResult } from './duel.js';
 import { T } from './strings.js';
+import { keepOffline, installButton } from './install.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'egg-balcony:v1';
@@ -30,6 +31,7 @@ let oldBest = 0; // the record when this round started
 let target = 0; // the score to pass: the friend's in a duel, else the record
 let beatT = 0; // seconds to the next heartbeat
 let closeSaid = false;
+let met = new Set(); // flying things already introduced in this round
 const CLOSE = 0.8; // share of the target where the heartbeat starts
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -149,6 +151,7 @@ function newRound() {
   target = duel ? duel.score : oldBest;
   beatT = 0;
   closeSaid = false;
+  met = new Set();
   show('play');
   stats.event('egg_round_start', { world: world(), easy: saved.easy, duel: !!duel });
 }
@@ -251,11 +254,18 @@ function handle(e) {
     $('score').animate([{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }
   if (e.stopped) audio.play('stopped');
-  if (e.type === 'hit' || e.type === 'escape') keepBest();
+  if (['hit', 'pop', 'escape'].includes(e.type)) keepBest();
   if (e.type === 'enter') $('say').textContent = T.alarm(e.who, escapes(game), game.escapeCost); // seen in the panel, heard by screen readers
   if (e.type === 'escape' || e.type === 'over') $('say').textContent = '';
   if (e.type === 'fooled') toast(T.fooled[e.who]);
   if (e.type === 'police') toast(T.police);
+  if (e.type === 'flight') {
+    audio.play(e.kind);
+    if (e.kind === 'drone' || !met.has(e.kind)) toast(T.flight[e.kind]); // danger is announced every time
+    met.add(e.kind);
+  }
+  if (e.type === 'filmed') toast(T.filmed);
+  if (e.type === 'gift') toast(T.gift);
   if (e.type === 'level') toast(e.climbed ? T.climbed(e.floor + 1) : T.harder);
   if (e.type === 'over') finish();
 }
@@ -277,7 +287,8 @@ function hud() {
   put('goal', T.goal(Math.max(1, game.rules.quota - game.levelHits)));
   $('progress').style.transform = `scaleX(${Math.min(1, game.levelHits / game.rules.quota)})`;
   const box = $('carton');
-  const label = game.reload > 0 ? T.reloading : T.eggs(game.eggsLeft);
+  box.classList.toggle('free', game.free > 0);
+  const label = game.free > 0 ? T.freeEggs : game.reload > 0 ? T.reloading : T.eggs(game.eggsLeft);
   if (box.getAttribute('aria-label') !== label) box.setAttribute('aria-label', label);
   [...box.children].forEach((el, i) => el.classList.toggle('used', i >= game.eggsLeft));
   box.classList.toggle('loading', game.reload > 0);
@@ -329,6 +340,7 @@ function settings() {
   const best = saved[bestKey()];
   $('start-best').textContent = best && !duel ? T.best(best) : '';
   $('easy-hint').hidden = !saved.easy;
+  $('install-hint').hidden = true;
   audio.setMuted(!saved.sound);
   for (const b of document.querySelectorAll('[data-toggle]')) b.textContent = T[b.dataset.toggle](saved[b.dataset.toggle]);
 }
@@ -396,6 +408,12 @@ addEventListener('keydown', () => document.documentElement.classList.add('kb'));
 addEventListener('pointerdown', () => document.documentElement.classList.remove('kb'));
 new ResizeObserver(() => renderer.resize()).observe(canvas);
 
+keepOffline(() => screen === 'start');
+installButton($('btn-install'), (how) => {
+  $('install-hint').textContent = T.install[how];
+  for (const id of ['world-hint', 'easy-hint']) $(id).hidden = true; // one explanation at a time fits a phone
+  $('install-hint').hidden = false;
+});
 settings();
 renderer.resize();
 show('start');

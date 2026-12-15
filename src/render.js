@@ -5,6 +5,7 @@ import { hand, viewWidth, throwSpeed, isThreat } from './engine.js';
 import { INK, YOLK, WHITE, clamp, easeOut, spring, createPen, createSprites } from './pen.js';
 import { createScenery } from './scenery.js';
 import { createCast } from './cast.js';
+import { createFlyers } from './flyers.js';
 
 const HEAD = 84; // room above the hand for the thrower's head
 const GROUND = 74; // world units of pavement and road below y=0
@@ -16,6 +17,7 @@ export function createRenderer(canvas) {
   const sprites = createSprites(c);
   const scenery = createScenery(c, pen, sprites);
   const cast = createCast(c, pen, calm, sprites);
+  const flyers = createFlyers(c, pen, calm);
   const camera = spring(38, 12.3); // critically damped: glides, never overshoots
   const lift = spring(38, 12.3);
   let w = 0;
@@ -51,6 +53,7 @@ export function createRenderer(canvas) {
     Object.assign(camera, { x: WORLD.viewW[0], v: 0 });
     Object.assign(lift, { x: WORLD.handY[0], v: 0 });
     cast.reset();
+    flyers.reset();
   }
   reset();
 
@@ -78,6 +81,14 @@ export function createRenderer(canvas) {
       else if (e.stopped) text(e.x, e.y + 88, `+${RULES.callStopBonus} ☎`, '#7ee0a1', 27);
       if (!calm.matches) shake = e.last ? 9 : 4.5;
     }
+    if (g) flyers.onEvent(e, [hand(g)], view);
+    if (e.type === 'pop') {
+      burst(e.x, e.y, 9);
+      ring(e.x, e.y);
+      text(e.x, Math.min(e.y, hand(g).y - 15) + 30, `+${e.points}`, YOLK, 32);
+      if (!calm.matches) shake = e.kind === 'bird' ? 3 : 8;
+    }
+    if (e.type === 'gift') text(WORLD.handX + 90, hand(g).y + 20, 'ביצים חופשי!', '#7ee0a1', 34);
     if (e.type === 'block') {
       burst(e.x, e.y, 5);
       fx.push({ kind: 'umbrella', x: e.x, y: e.y, vx: 130, vy: 300, spin: 6, rot: 0, t: 0, life: 1.2 });
@@ -151,6 +162,7 @@ export function createRenderer(canvas) {
     for (const p of order) if (p.state !== 'search' && !(p.state === 'inside' && p.x <= WORLD.stairsX)) cast.person(p, g, dt, T, eye);
     if (g.world === 'market') scenery.awnings(dt, T);
     if (w / s > view + 1) scenery.corner(view); // a wide, short screen: people come from behind it
+    flyers.draw(g.air, T, dt);
     if (aim) preview(g, aim);
     for (const e of g.eggs) flying(e);
     for (const p of order) if (!indoors.includes(p)) bubble(p, g);

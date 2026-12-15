@@ -1,5 +1,6 @@
 // Game rules only: no DOM, no drawing, no clock. Same seed + same inputs = same game.
-import { WORLD, WORLDS, RULES, PEOPLE, levelRules } from './config.js';
+import { WORLD, WORLDS, RULES, PEOPLE, AIR, levelRules } from './config.js';
+import { airY, touchesAir, nextFlight, flightGap, makeFlight, follow, glide, tickDrone, popped, giveEggs } from './air.js';
 
 export function random(seed) {
   let a = seed >>> 0;
@@ -20,6 +21,7 @@ export function createGame(seed = 1, world = 'street') {
     world: WORLDS[world] ? world : 'street',
     seed: seed >>> 0,
     passed: 0, // passers-by so far
+    airRand: random(seed ^ 0x5bd1e995), // flights: also the same for both sides of a duel
     rand: random(seed), // whatever depends on the player: calls, officers
     time: 0,
     level: 1,
@@ -29,6 +31,7 @@ export function createGame(seed = 1, world = 'street') {
     eggsLeft: RULES.eggs,
     reload: 0,
     gap: 0,
+    free: 0, // seconds left of eggs without a limit
     climb: 0, // seconds left on the way to another floor
     move: null, // how: { kind: 'stairs' | 'rope' | 'ladder', from, time }
     escapeCost: RULES.escapeCost,
@@ -37,11 +40,14 @@ export function createGame(seed = 1, world = 'street') {
     quiet: 0, // seconds since the last hit
     policeIn: [], // countdowns of officers already called
     people: [],
+    air: [], // birds, drones, planes
+    airIn: 0, // seconds to the next one
+    airFirst: null, // the newcomer of this level
     eggs: [],
     events: [], // the caller drains this every frame
     over: null,
     nextId: 1,
-    stats: { thrown: 0, hits: 0, blocked: 0, calls: 0, callsStopped: 0, police: 0, tricks: 0, escapes: 0, farthest: 0 },
+    stats: { thrown: 0, hits: 0, blocked: 0, calls: 0, callsStopped: 0, police: 0, tricks: 0, escapes: 0, drones: 0, planes: 0, farthest: 0 },
   };
   for (const [x, dir] of [[620, -1], [880, 1]]) addPerson(g, 'walker', x, dir, passerBy(g));
   return g;
@@ -159,7 +165,7 @@ export function throwEgg(g, angle, power) {
   const from = hand(g);
   const v = throwSpeed(power);
   g.eggs.push({ x: from.x, y: from.y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, age: 0 });
-  g.eggsLeft -= 1;
+  if (g.free <= 0) g.eggsLeft -= 1;
   g.gap = RULES.throwGap;
   g.stats.thrown += 1;
   emit(g, 'throw');
@@ -179,6 +185,7 @@ export function step(g, dt) {
   if (g.over) return;
   g.time += dt;
   g.gap = Math.max(0, g.gap - dt);
+  g.free = Math.max(0, g.free - dt);
   if (g.reload > 0) {
     g.reload -= dt;
     if (g.reload <= 0) {
@@ -189,6 +196,7 @@ export function step(g, dt) {
   }
   if (g.climb > 0) g.climb = Math.max(0, g.climb - dt);
   spawn(g, dt);
+  flights(g, dt);
   for (const e of g.eggs) moveEgg(g, e, dt);
   g.eggs = g.eggs.filter((e) => !e.gone);
   for (const p of g.people) {
@@ -237,6 +245,57 @@ function spawn(g, dt) {
   g.policeIn = waiting;
 }
 
+// ---------- in the air ----------
+export function launch(g, type) {
+  // A drone arrives like the officers do: from the far end.
+  const dir = type === 'drone' || g.airRand() < 0.5 ? -1 : 1;
+  const lead = makeFlight(type, { id: g.nextId++, dir, x: dir < 0 ? viewWidth(g) + 80 : -80, handY: hand(g).y, air: g.rules.air, rand: g.airRand });
+  const group = [lead];
+  const n = type === 'bird' ? 1 + Math.floor(g.airRand() * Math.min(3, g.level - 1)) : 1;
+  for (let i = 1; i < n; i++) group.push({ ...lead, id: g.nextId++, x: lead.x - dir * 62 * i, alt: lead.alt + (i % 2 ? 26 : -8) });
+  g.air.push(...group);
+  emit(g, 'flight', { kind: type });
+  return lead;
+}
+
+function flights(g, dt) {
+  if (g.airFirst && (g.airFirst.in -= dt) <= 0) {
+    launch(g, g.airFirst.type);
+    g.airFirst = null;
+  }
+  g.airIn -= dt;
+  if (g.airIn <= 0) {
+    const air = g.rules.air;
+    g.airIn = flightGap(air, g.airRand);
+    const type = nextFlight(air, g.airRand);
+    if (type && !g.air.some((a) => a.type === type)) launch(g, type);
+  }
+  for (const a of g.air) {
+    glide(a, dt);
+    follow(a, hand(g).y, dt);
+    if (!tickDrone(a, a.x <= WORLD.droneX)) continue;
+    for (let i = 0; i < g.rules.air.officers; i++) sendPolice(g, 0.4 + i * 1.3);
+    emit(g, 'filmed');
+  }
+  g.air = g.air.filter((a) => a.x > -320 && a.x < Math.max(...WORLD.viewW) + 320 && a.y < 900);
+}
+
+function pop(g, a, e) {
+  const won = award(g, a, e, AIR[a.type].points);
+  emit(g, 'pop', { kind: a.type, x: a.x, y: airY(a), from: a.dir, ...won });
+  popped(a);
+  if (a.type === 'drone') {
+    g.air = g.air.filter((o) => o !== a);
+    g.stats.drones += 1;
+  }
+  if (a.type === 'plane') {
+    giveEggs(g);
+    g.stats.planes += 1;
+    emit(g, 'gift');
+  }
+  checkLevel(g);
+}
+
 function sendPolice(g, delay) {
   const active = g.people.filter((p) => p.type === 'police' && p.state !== 'flee' && p.state !== 'leave').length;
   if (active + g.policeIn.length < RULES.maxPolice) g.policeIn.push(delay);
@@ -266,6 +325,12 @@ function moveEgg(g, e, dt) {
       e.vy = Math.max(170, -e.vy * RULES.bounce);
       e.vx *= 0.75;
       continue;
+    }
+    const flyer = g.air.find((a) => touchesAir(e, a));
+    if (flyer) {
+      e.gone = true;
+      pop(g, flyer, e);
+      return;
     }
     const target = g.people.find((p) => canBeHit(p) && touches(e, p));
     if (target) {
@@ -439,6 +504,11 @@ function checkLevel(g) {
   g.rules = { ...levelRules(g.level), floor: before };
   g.eggsLeft = RULES.eggs;
   g.reload = 0;
+  const { fresh } = g.rules.air; // a new kind shows itself first, once the climb is over
+  if (fresh) {
+    g.airIn = 4 + g.rules.air.every;
+    g.airFirst = { type: fresh, in: 3 };
+  }
   if (g.rules.patrolEvery && !g.patrolIn) g.patrolIn = g.rules.patrolEvery;
   const climbed = before < WORLD.handY.length - 1; // one floor up from wherever we are
   if (climbed) goTo(g, before + 1, 'stairs', RULES.climbTime);

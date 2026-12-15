@@ -14,6 +14,7 @@ export const APP = Object.freeze({
 export const WORLD = Object.freeze({
   doorX: 205, // a threat that gets here enters the building
   stairsX: 143, // inside the door
+  droneX: 440, // where a drone stops to film
   handX: 250, // where eggs leave the hand
   handY: [195, 345, 495], // per floor
   viewW: [1150, 1400, 1700], // a higher floor shows more street
@@ -53,6 +54,7 @@ export const RULES = Object.freeze({
   ropeTime: 0.8, // down is quicker than up
   ladderTime: 1.4,
   escapeCost: 100, // points for the first escape
+  freeEggs: 6, // seconds of eggs without a limit, from the delivery plane
   escapeStep: 50, // and this much more each time, so running never replaces aiming
 });
 
@@ -63,12 +65,34 @@ export const PEOPLE = Object.freeze({
   police: { speed: 64, h: 98, w: 38, points: 10, lastPoints: 50, hits: 3 },
 });
 
+// What flies over the street. rx, ry: half the size an egg has to touch.
+// low, high: where it flies, compared to the throwing hand.
+export const AIR = Object.freeze({
+  bird: { speed: 150, rx: 24, ry: 17, points: 25, low: -115, high: -45, sway: 14 }, // gets in the way
+  drone: { speed: 170, rx: 32, ry: 18, points: 40, low: -95, high: -55, sway: 5 }, // films, then calls officers
+  plane: { speed: 235, rx: 50, ry: 22, points: 60, low: -30, high: 5, sway: 8 }, // a hit makes it drop eggs
+});
+
+// The air fills up slowly: one new thing per level, then faster and less patient.
+// Danger (the drone, level 3) comes before its remedy (the plane, level 4).
+export function airRules(level) {
+  return {
+    every: Math.max(5.5, 10 - 0.6 * (level - 2)), // seconds between flights, on average
+    speed: Math.min(1.4, 1 + 0.05 * Math.max(0, level - 3)),
+    film: Math.max(3.5, 6 - 0.4 * Math.max(0, level - 3)), // seconds a drone films before it calls
+    officers: level >= 7 ? 2 : 1,
+    kinds: { bird: level >= 2 ? 4 : 0, drone: level >= 3 ? Math.min(4, 2 + 0.4 * (level - 3)) : 0, plane: level >= 4 ? 2 : 0 },
+    fresh: { 2: 'bird', 3: 'drone', 4: 'plane' }[level] ?? null,
+  };
+}
+
 // Difficulty of a level. Levels 1-3 are the three floors; later levels stay on
 // the top floor and keep getting harder, so every round ends.
 export function levelRules(level) {
   const n = level - 1;
   return {
     floor: Math.min(n, 2),
+    air: airRules(level),
     quota: 6 + 3 * level, // hits needed to go up
     spawnEvery: Math.max(0.8, 1.9 - 0.2 * n),
     speed: Math.min(1.8, 1 + 0.08 * n),

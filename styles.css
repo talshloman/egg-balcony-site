@@ -46,6 +46,7 @@ button:focus-visible { outline: 4px solid var(--teal); outline-offset: 2px; }
 #carton { order: 1; display: grid; grid-template-columns: repeat(3, 17px); gap: 5px; padding: 8px 11px; background: #b9c7a5; }
 #carton i { width: 17px; height: 21px; border-radius: 50% 50% 48% 48% / 60% 60% 42% 42%; background: #fffaf0; border: 2px solid var(--ink); }
 #carton i.used { background: #8e9d79; border-color: #6d7a5c; }
+#carton.free { background: var(--yolk); }
 #carton.loading { animation: wiggle .3s infinite alternate; }
 @keyframes wiggle { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
 #btn-pause { order: 2; width: 52px; height: 52px; padding: 0; display: flex; justify-content: center; align-items: center; gap: 6px; }
@@ -92,6 +93,7 @@ h2 { font-size: 1.7rem; line-height: 1.2; font-weight: 700; margin-bottom: 8px; 
 .row { align-items: center; }
 .row button { font-size: .9rem; border-width: 2px; padding-inline: 12px; }
 .row a { color: inherit; padding: 12px 6px; }
+.dared #btn-install { display: none; } /* a challenge comes first, and low screens have no room for both */
 a:focus-visible { outline: 4px solid var(--teal); border-radius: 6px; }
 .keys, .hint { font-size: .95rem; margin-top: 12px; }
 @media (pointer: coarse), (max-height: 430px) { .keys { display: none; } }

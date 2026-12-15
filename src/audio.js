@@ -65,6 +65,15 @@ const SOUNDS = {
   enter: () => [0, 0.16, 0.32].forEach((d) => tone(130, 0.1, 'square', 0.16, 70, d)),
   escape: () => tone(300, 0.4, 'sine', 0.25, 900),
   fooled: () => [523, 698, 880].forEach((f, i) => tone(f, 0.13, 'triangle', 0.2, null, i * 0.08)),
+  bird: () => [0, 0.11].forEach((d) => tone(520, 0.1, 'sine', 0.12, 400, d)),
+  drone: () => [0, 0.16, 0.32, 0.48].forEach((d) => tone(230, 0.16, 'sawtooth', 0.05, 280, d)),
+  plane: () => [0, 0.1, 0.2, 0.3, 0.4].forEach((d) => tone(120, 0.09, 'square', 0.07, 140, d)),
+  filmed: () => [0, 0.28].forEach((d) => tone(560, 0.28, 'sawtooth', 0.07, 860, d)),
+  pop: () => {
+    noise(0.14, 0.45, 1600);
+    tone(700, 0.22, 'sine', 0.2, 240);
+  },
+  gift: () => [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.14, 'triangle', 0.2, null, i * 0.07)),
   over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.26, 'triangle', 0.24, null, i * 0.2)),
 };
 
