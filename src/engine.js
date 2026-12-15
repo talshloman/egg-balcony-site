@@ -1,0 +1,338 @@
+// Game rules only: no DOM, no drawing, no clock. Same seed + same inputs = same game.
+import { WORLD, RULES, PEOPLE, levelRules } from './config.js';
+
+export function random(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function createGame(seed = 1) {
+  const g = {
+    rand: random(seed),
+    time: 0,
+    level: 1,
+    rules: levelRules(1),
+    score: 0,
+    levelHits: 0,
+    eggsLeft: RULES.eggs,
+    reload: 0,
+    gap: 0,
+    climb: 0,
+    spawnIn: 0.4,
+    patrolIn: 0,
+    quiet: 0, // seconds since the last hit
+    policeIn: [], // countdowns of officers already called
+    people: [],
+    eggs: [],
+    events: [], // the caller drains this every frame
+    over: null,
+    nextId: 1,
+    stats: { thrown: 0, hits: 0, blocked: 0, calls: 0, callsStopped: 0, police: 0, farthest: 0 },
+  };
+  for (const [x, dir] of [[620, -1], [880, 1]]) addPerson(g, 'walker', x, dir);
+  return g;
+}
+
+export const floorOf = (g) => g.rules.floor;
+export const viewWidth = (g) => WORLD.viewW[g.rules.floor];
+export const hand = (g) => ({ x: WORLD.handX, y: WORLD.handY[g.rules.floor] });
+export const multiplier = (x) => 1 + Math.max(0, Math.floor((x - WORLD.handX) / RULES.distanceStep));
+export const throwSpeed = (power) => WORLD.minThrow + (WORLD.maxThrow - WORLD.minThrow) * clamp(power, 0, 1);
+export const isThreat = (p) => p.state === 'angry' || (p.type === 'police' && p.state !== 'flee');
+
+// Flattest throw that passes through a point dx ahead and dy above the hand, or null.
+export function angleTo(dx, dy, power) {
+  const v2 = throwSpeed(power) ** 2;
+  const G = WORLD.gravity;
+  const root = v2 * v2 - G * (G * dx * dx + 2 * dy * v2);
+  return root < 0 ? null : Math.atan2(v2 - Math.sqrt(root), G * dx);
+}
+
+// The throw that lands on a chosen spot: used when the player taps instead of dragging.
+export function aimAtPoint(g, x, y) {
+  const from = hand(g);
+  const dx = Math.max(6, x - from.x);
+  for (let power = 0.35; power <= 1.001; power += 0.05) {
+    const angle = angleTo(dx, y - from.y, power);
+    if (angle !== null) return { angle, power: Math.min(1, power) };
+  }
+  return { angle: Math.PI / 4, power: 1 }; // out of reach: as far as possible
+}
+
+function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function emit(g, type, data) {
+  g.events.push({ type, ...data });
+}
+
+export function addPerson(g, type, x, dir) {
+  const def = PEOPLE[type];
+  const p = {
+    id: g.nextId++,
+    type,
+    x,
+    dir,
+    speed: def.speed * g.rules.speed * (type === 'police' ? 1 : 0.8 + g.rand() * 0.4),
+    state: 'walk',
+    timer: 0,
+    hits: 0,
+    umbrella: type === 'granny',
+    splats: 0,
+    look: Math.floor(g.rand() * 1000),
+    walked: 0,
+  };
+  g.people.push(p);
+  return p;
+}
+
+// angle in radians (0 = straight out, positive = up), power 0..1
+export function throwEgg(g, angle, power) {
+  if (g.over || g.climb > 0 || g.reload > 0 || g.gap > 0 || g.eggsLeft <= 0) return false;
+  const from = hand(g);
+  const v = throwSpeed(power);
+  g.eggs.push({ x: from.x, y: from.y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, age: 0 });
+  g.eggsLeft -= 1;
+  g.gap = RULES.throwGap;
+  g.stats.thrown += 1;
+  emit(g, 'throw');
+  if (g.eggsLeft === 0) startReload(g);
+  return true;
+}
+
+export function startReload(g) {
+  if (g.over || g.reload > 0 || g.eggsLeft === RULES.eggs) return false;
+  g.eggsLeft = 0;
+  g.reload = RULES.reloadTime;
+  emit(g, 'reload');
+  return true;
+}
+
+export function step(g, dt) {
+  if (g.over) return;
+  g.time += dt;
+  g.gap = Math.max(0, g.gap - dt);
+  if (g.reload > 0) {
+    g.reload -= dt;
+    if (g.reload <= 0) {
+      g.reload = 0;
+      g.eggsLeft = RULES.eggs;
+      emit(g, 'reloaded');
+    }
+  }
+  if (g.climb > 0) g.climb = Math.max(0, g.climb - dt);
+  spawn(g, dt);
+  for (const e of g.eggs) moveEgg(g, e, dt);
+  g.eggs = g.eggs.filter((e) => !e.gone);
+  for (const p of g.people) {
+    movePerson(g, p, dt);
+    if (g.over) return;
+  }
+  const edge = viewWidth(g) + 160;
+  g.people = g.people.filter((p) => p.x > -130 && p.x < edge);
+}
+
+function spawn(g, dt) {
+  const r = g.rules;
+  const right = viewWidth(g) + 60;
+  g.spawnIn -= dt;
+  if (g.spawnIn <= 0) {
+    g.spawnIn = r.spawnEvery * (0.6 + g.rand() * 0.8);
+    if (g.people.filter((p) => p.type !== 'police').length < RULES.maxPeople) {
+      const roll = g.rand();
+      const type = roll < r.mix.granny ? 'granny' : roll < r.mix.granny + r.mix.suit ? 'suit' : 'walker';
+      const fromRight = g.rand() < 0.6;
+      addPerson(g, type, fromRight ? right : -60, fromRight ? -1 : 1);
+    }
+  }
+  g.quiet += dt;
+  if (g.quiet >= RULES.quietPatrol) {
+    g.quiet = 0;
+    sendPolice(g, 0);
+  }
+  if (r.patrolEvery) {
+    g.patrolIn -= dt;
+    if (g.patrolIn <= 0) {
+      g.patrolIn = r.patrolEvery;
+      sendPolice(g, 0);
+    }
+  }
+  const waiting = [];
+  for (const t of g.policeIn) {
+    if (t - dt > 0) {
+      waiting.push(t - dt);
+      continue;
+    }
+    addPerson(g, 'police', right, -1);
+    emit(g, 'police');
+  }
+  g.policeIn = waiting;
+}
+
+function sendPolice(g, delay) {
+  const active = g.people.filter((p) => p.type === 'police' && p.state !== 'flee').length;
+  if (active + g.policeIn.length < RULES.maxPolice) g.policeIn.push(delay);
+}
+
+function moveEgg(g, e, dt) {
+  // Substeps shorter than a body, so a fast egg cannot jump through anyone.
+  const n = Math.max(1, Math.ceil((Math.hypot(e.vx, e.vy) * dt) / 12));
+  const h = dt / n;
+  for (let i = 0; i < n; i++) {
+    e.age += h;
+    e.x += e.vx * h;
+    e.y += e.vy * h;
+    e.vy -= WORLD.gravity * h;
+    const target = g.people.find((p) => canBeHit(p) && touches(e, p));
+    if (target) {
+      e.gone = true;
+      hit(g, target, e);
+      return;
+    }
+    if (e.y <= 0) {
+      e.gone = true;
+      emit(g, 'miss', { x: e.x });
+      witness(g, e.x, null);
+      return;
+    }
+  }
+}
+
+const canBeHit = (p) => p.state !== 'flee' && p.state !== 'slip';
+
+function touches(e, p) {
+  const def = PEOPLE[p.type];
+  const r = WORLD.eggRadius;
+  const top = def.h + (p.umbrella ? 34 : 0);
+  const half = def.w / 2 + (p.umbrella && e.y > def.h * 0.8 ? 16 : 0);
+  return e.y - r <= top && Math.abs(e.x - p.x) <= half + r;
+}
+
+function award(g, p, base) {
+  const mult = multiplier(p.x);
+  const points = base * mult;
+  g.score += points;
+  g.levelHits += 1;
+  g.quiet = 0;
+  g.stats.hits += 1;
+  g.stats.farthest = Math.max(g.stats.farthest, Math.round(p.x - WORLD.handX));
+  return { points, mult };
+}
+
+function hit(g, p, e) {
+  const def = PEOPLE[p.type];
+  const at = { x: p.x, y: e.y, who: p.type, id: p.id };
+  if (p.umbrella) {
+    p.umbrella = false;
+    g.stats.blocked += 1;
+    emit(g, 'block', at);
+    witness(g, p.x, null);
+    return;
+  }
+  p.hits += 1;
+  p.splats += 1;
+  if (p.type === 'police') {
+    const last = p.hits >= def.hits;
+    const won = award(g, p, last ? def.lastPoints : def.points);
+    if (last) {
+      flee(p);
+      g.stats.police += 1;
+    } else {
+      p.state = 'slip';
+      p.timer = RULES.policeSlip;
+    }
+    emit(g, 'hit', { ...at, ...won, last });
+  } else if (p.type === 'suit' && p.state !== 'angry') {
+    const stopped = stopCall(g, p);
+    emit(g, 'hit', { ...at, ...award(g, p, def.points), stopped });
+    p.state = 'angry';
+    p.timer = def.shock; // stands stunned first, so a close hit is not an instant loss
+    p.dir = -1;
+    p.speed = def.angrySpeed * g.rules.speed;
+    emit(g, 'angry', at);
+  } else {
+    const stopped = stopCall(g, p);
+    const won = award(g, p, p.state === 'angry' ? def.secondPoints : def.points);
+    emit(g, 'hit', { ...at, ...won, stopped });
+    flee(p);
+  }
+  witness(g, p.x, p);
+  checkLevel(g);
+}
+
+function stopCall(g, p) {
+  if (p.state !== 'call') return false;
+  g.score += RULES.callStopBonus;
+  g.stats.callsStopped += 1;
+  return true;
+}
+
+function flee(p) {
+  p.state = 'flee';
+  p.dir = 1; // always away from the building
+  p.speed = 210;
+}
+
+// People near a landing egg may stop and phone the police.
+function witness(g, x, except) {
+  let callers = g.people.filter((p) => p.state === 'call').length;
+  for (const p of g.people) {
+    if (callers >= RULES.maxCallers) return;
+    if (p === except || p.state !== 'walk' || p.type === 'police') continue;
+    if (p.x < WORLD.handX + 60 || p.x > viewWidth(g) - 30) continue; // only where the player can answer
+    if (Math.abs(p.x - x) > RULES.witnessRadius) continue;
+    if (g.rand() >= g.rules.callChance * PEOPLE[p.type].calls) continue;
+    p.state = 'call';
+    p.timer = g.rules.callTime;
+    callers += 1;
+    g.stats.calls += 1;
+    emit(g, 'call', { x: p.x, id: p.id });
+  }
+}
+
+function movePerson(g, p, dt) {
+  if (p.state === 'call') {
+    p.timer -= dt;
+    if (p.timer <= 0) {
+      p.state = 'walk';
+      for (let i = 0; i < g.rules.officers; i++) sendPolice(g, RULES.policeDelay + i * 1.3);
+      emit(g, 'called', { x: p.x });
+    }
+    return;
+  }
+  if (p.state === 'slip') {
+    p.timer -= dt;
+    if (p.timer <= 0) p.state = 'walk';
+    return;
+  }
+  if (p.state === 'angry' && p.timer > 0) {
+    p.timer -= dt;
+    return;
+  }
+  p.x += p.dir * p.speed * dt;
+  p.walked += p.speed * dt;
+  if (isThreat(p) && p.x <= WORLD.doorX) {
+    g.over = { who: p.type, time: g.time };
+    emit(g, 'over', { who: p.type });
+  }
+}
+
+function checkLevel(g) {
+  if (g.levelHits < g.rules.quota) return;
+  const before = g.rules.floor;
+  g.level += 1;
+  g.levelHits = 0;
+  g.rules = levelRules(g.level);
+  g.eggsLeft = RULES.eggs;
+  g.reload = 0;
+  if (g.rules.patrolEvery && !g.patrolIn) g.patrolIn = g.rules.patrolEvery;
+  const climbed = g.rules.floor > before;
+  if (climbed) g.climb = RULES.climbTime;
+  emit(g, 'level', { level: g.level, climbed });
+}

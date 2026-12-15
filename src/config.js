@@ -1,0 +1,63 @@
+// Build-time settings and every balance number of the game.
+
+// umamiWebsiteId is public (visible in any page that uses Umami), not a secret.
+// Empty = anonymous statistics are off. Never sent from http://localhost.
+export const APP = Object.freeze({
+  version: '0.1.0',
+  umamiHost: 'https://cloud.umami.is',
+  // One Umami website for both games: umamiPath and the egg_ names keep them apart.
+  umamiWebsiteId: '3a2d3c02-2d85-4d75-89ab-e1fde1dded01',
+  umamiPath: '/egg-balcony',
+});
+
+// World units: x grows away from the building, y grows up, the pavement is y=0.
+export const WORLD = Object.freeze({
+  doorX: 205, // a threat that gets here ends the game
+  handX: 250, // where eggs leave the hand
+  handY: [195, 345, 495], // per floor
+  viewW: [1150, 1400, 1700], // a higher floor shows more street
+  gravity: 900,
+  minThrow: 180,
+  maxThrow: 1200,
+  eggRadius: 9,
+});
+
+export const RULES = Object.freeze({
+  eggs: 6,
+  reloadTime: 1.5,
+  throwGap: 0.22,
+  climbTime: 1.4,
+  distanceStep: 250, // every step away from the hand adds 1 to the multiplier
+  witnessRadius: 230, // who notices an egg landing
+  maxCallers: 2,
+  maxPeople: 11, // passers-by, police not counted
+  maxPolice: 6, // on the street or on the way; more than this is hopeless, not hard
+  callStopBonus: 25,
+  policeDelay: 1.6,
+  quietPatrol: 15, // seconds without a hit before an officer comes anyway, so waiting never wins
+  policeSlip: 1.5,
+});
+
+export const PEOPLE = Object.freeze({
+  walker: { speed: 72, h: 92, w: 34, points: 10, calls: 1 },
+  granny: { speed: 42, h: 80, w: 36, points: 30, calls: 1.6 }, // umbrella blocks the first egg
+  suit: { speed: 95, h: 98, w: 34, points: 20, calls: 0.5, angrySpeed: 100, shock: 1.2, secondPoints: 30 }, // charges the door when hit
+  police: { speed: 64, h: 98, w: 38, points: 10, lastPoints: 50, hits: 3 },
+});
+
+// Difficulty of a level. Levels 1-3 are the three floors; later levels stay on
+// the top floor and keep getting harder, so every round ends.
+export function levelRules(level) {
+  const n = level - 1;
+  return {
+    floor: Math.min(n, 2),
+    quota: 6 + 3 * level, // hits needed to go up
+    spawnEvery: Math.max(0.8, 1.9 - 0.2 * n),
+    speed: Math.min(1.8, 1 + 0.08 * n),
+    callChance: Math.min(0.65, 0.22 + 0.07 * n),
+    callTime: Math.max(2.2, 4.2 - 0.25 * n),
+    officers: 1 + (level >= 3 ? 1 : 0) + (level >= 6 ? 1 : 0),
+    patrolEvery: level >= 3 ? Math.max(8, 26 - 3 * (level - 3)) : 0, // police without a call
+    mix: { granny: level >= 2 ? 0.18 : 0.08, suit: Math.min(0.4, 0.15 + 0.05 * n) },
+  };
+}

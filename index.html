@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://cloud.umami.is; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5cbfe0">
+<meta name="description" content="משחק דפדפן חינמי: זורקים ביצים מהמרפסת, מנתקים שיחות למשטרה ומנסים לשבור את השיא. בלי הרשמה ובלי פרסומות.">
+<meta property="og:title" content="ביצים מהמרפסת">
+<meta property="og:description" content="זורקים ביצים מהמרפסת לפני שהמשטרה מגיעה לדלת.">
+<meta property="og:image" content="https://talshloman.github.io/egg-balcony-site/og.png">
+<meta property="og:url" content="https://talshloman.github.io/egg-balcony-site/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="he_IL">
+<title>ביצים מהמרפסת</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="street" tabindex="0" role="application" aria-label="הרחוב שמתחת למרפסת. חצים מכוונים, רווח זורק, R פותח תבנית חדשה, P עוצר."></canvas>
+
+<div id="hud" role="region" aria-label="מצב המשחק" hidden>
+  <div class="box" id="box">
+    <strong id="score">0</strong>
+    <span id="floor"></span>
+    <span id="goal"></span>
+    <div class="bar"><div id="progress"></div></div>
+    <div id="race" hidden>
+      <span id="best"></span>
+      <div class="bar"><div id="race-bar"></div></div>
+    </div>
+  </div>
+  <button type="button" id="carton"></button>
+  <button type="button" id="btn-pause" aria-label="הפסקה"><i></i><i></i></button>
+</div>
+<p id="toast" role="status"></p>
+
+<main>
+  <section id="start" class="panel" aria-labelledby="start-title">
+    <h1 id="start-title">ביצים מהמרפסת</h1>
+    <ul>
+      <li>גוררים אחורה ומשחררים כדי לזרוק. ככל שהפגיעה רחוקה יותר, היא שווה יותר.</li>
+      <li>מישהו מתקשר למשטרה? פגיעה בזמן מנתקת את השיחה.</li>
+      <li>אם שוטר או איש עסקים עצבני מגיע לדלת, נגמר המשחק.</li>
+    </ul>
+    <button type="button" id="btn-play" class="primary">יאללה, לזרוק</button>
+    <p id="start-best" class="small"></p>
+    <p class="keys">במקלדת: חצים מכוונים, רווח זורק, P עוצר.</p>
+    <div class="row">
+      <button type="button" data-toggle="sound"></button>
+      <button type="button" data-toggle="easy"></button>
+      <button type="button" data-toggle="stats"></button>
+      <a href="privacy.html">פרטיות</a>
+    </div>
+    <p id="easy-hint" class="hint" role="status" hidden>הרחוב איטי יותר, ואפשר ללחוץ על המקום שאליו זורקים במקום לגרור. למצב הזה יש שיא נפרד.</p>
+  </section>
+
+  <section id="pause" class="panel" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+    <h2 id="pause-title">הפסקה</h2>
+    <button type="button" id="btn-resume" class="primary">להמשיך</button>
+    <div class="row">
+      <button type="button" id="btn-restart">מהתחלה</button>
+      <button type="button" data-toggle="sound"></button>
+    </div>
+  </section>
+
+  <section id="over" class="panel" role="dialog" aria-modal="true" aria-describedby="over-score over-best" aria-labelledby="over-title" hidden>
+    <h2 id="over-title"></h2>
+    <p class="big" id="over-score"></p>
+    <p id="over-best"></p>
+    <dl>
+      <div><dt>דיוק</dt><dd id="over-accuracy"></dd></div>
+      <div><dt>הכי רחוק</dt><dd id="over-far"></dd></div>
+      <div><dt>שיחות שנותקו</dt><dd id="over-calls"></dd></div>
+    </dl>
+    <button type="button" id="btn-again" class="primary">עוד סיבוב</button>
+  </section>
+</main>
+
+<p id="rotate">סובבו את הטלפון לרוחב כדי לראות את הרחוב גדול יותר</p>
+<p id="from-file" hidden>המשחק לא נפתח ישירות מהקובץ. לחיצה כפולה על play.cmd באותה תיקייה תפעיל אותו.</p>
+<script src="src/from-file.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
