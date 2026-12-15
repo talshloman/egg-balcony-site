@@ -44,7 +44,15 @@
       <li>מישהו מתקשר למשטרה? פגיעה בזמן מנתקת את השיחה.</li>
       <li>אם שוטר או איש עסקים עצבני מגיע לדלת, נגמר המשחק.</li>
     </ul>
-    <button type="button" id="btn-play" class="primary">יאללה, לזרוק</button>
+    <div class="launch">
+      <fieldset>
+        <legend>איפה זורקים?</legend>
+        <label><input type="radio" name="world" value="street" checked><span>הרחוב</span></label>
+        <label><input type="radio" name="world" value="market"><span>השוק</span></label>
+      </fieldset>
+      <button type="button" id="btn-play" class="primary">יאללה, לזרוק</button>
+    </div>
+    <p id="world-hint" class="hint" role="status" hidden>סוכך מגן על מי שמתחתיו. ביצה שקופצת ממנו ופוגעת שווה כפול.</p>
     <p id="start-best" class="small"></p>
     <p class="keys">במקלדת: חצים מכוונים, רווח זורק, P עוצר.</p>
     <div class="row">

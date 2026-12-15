@@ -12,7 +12,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 button {
   font: inherit; font-weight: 700; color: inherit; background: #fff;
   border: 3px solid var(--ink); border-radius: 14px; min-height: 46px; padding: 6px 16px;
-  cursor: pointer; touch-action: manipulation; transition: transform .12s;
+  cursor: pointer; touch-action: manipulation; transition: transform .14s cubic-bezier(.23, 1, .32, 1), box-shadow .14s cubic-bezier(.23, 1, .32, 1);
 }
 button:active { transform: translateY(2px); }
 .kb canvas:focus { outline: 4px solid var(--teal); outline-offset: -4px; }
@@ -86,6 +86,22 @@ dl { display: flex; justify-content: center; gap: 26px; margin: 14px 0 18px; }
 dt { font-size: .85rem; }
 dd { font-size: 1.25rem; font-weight: 700; }
 
+.launch { display: grid; gap: 14px; justify-items: center; }
+fieldset { border: 0; padding: 0; display: flex; align-items: center; }
+legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+fieldset label { position: relative; cursor: pointer; }
+fieldset input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+fieldset span { display: grid; place-items: center; min-height: 46px; min-width: 104px; padding: 4px 18px; font-weight: 700; background: #fff; border: 3px solid var(--ink); transition: background-color .15s ease; }
+fieldset label:first-of-type span { border-start-start-radius: 14px; border-end-start-radius: 14px; }
+fieldset label:last-of-type span { border-start-end-radius: 14px; border-end-end-radius: 14px; border-inline-start: 0; }
+fieldset input:checked + span { background: var(--ink); color: #fff; }
+fieldset input:focus-visible + span { outline: 4px solid var(--teal); outline-offset: 2px; }
+
+/* The first and last screens grow in. Pause opens at once: it is a keyboard action. */
+#start, #over { transition: opacity .25s cubic-bezier(.23, 1, .32, 1), scale .25s cubic-bezier(.23, 1, .32, 1); }
+@starting-style { #start, #over { opacity: 0; scale: .95; } }
+@media (hover: hover) and (pointer: fine) { .primary:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--ink); } .primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); } }
+
 #rotate {
   display: none; position: fixed; inset: 112px 16px auto; pointer-events: none;
   background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 16px; text-align: center;
@@ -97,6 +113,8 @@ dd { font-size: 1.25rem; font-weight: 700; }
   .panel ul { margin: 8px 0 10px; gap: 3px; font-size: .92rem; }
   .row, .small, .hint { margin-top: 6px; }
   #toast { top: 142px; } /* below the score box */
+  .hint { font-size: .85rem; line-height: 1.3; }
+  .launch { grid-auto-flow: column; justify-content: center; align-items: center; }
   .primary { min-height: 48px; }
   .row button { min-height: 44px; }
   .big { font-size: 2.6rem; }

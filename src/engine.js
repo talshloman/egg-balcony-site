@@ -1,5 +1,5 @@
 // Game rules only: no DOM, no drawing, no clock. Same seed + same inputs = same game.
-import { WORLD, RULES, PEOPLE, levelRules } from './config.js';
+import { WORLD, WORLDS, RULES, PEOPLE, levelRules } from './config.js';
 
 export function random(seed) {
   let a = seed >>> 0;
@@ -11,8 +11,9 @@ export function random(seed) {
   };
 }
 
-export function createGame(seed = 1) {
+export function createGame(seed = 1, world = 'street') {
   const g = {
+    world: WORLDS[world] ? world : 'street',
     rand: random(seed),
     time: 0,
     level: 1,
@@ -32,7 +33,7 @@ export function createGame(seed = 1) {
     events: [], // the caller drains this every frame
     over: null,
     nextId: 1,
-    stats: { thrown: 0, hits: 0, blocked: 0, calls: 0, callsStopped: 0, police: 0, farthest: 0 },
+    stats: { thrown: 0, hits: 0, blocked: 0, calls: 0, callsStopped: 0, police: 0, tricks: 0, farthest: 0 },
   };
   for (const [x, dir] of [[620, -1], [880, 1]]) addPerson(g, 'walker', x, dir);
   return g;
@@ -53,15 +54,33 @@ export function angleTo(dx, dy, power) {
   return root < 0 ? null : Math.atan2(v2 - Math.sqrt(root), G * dx);
 }
 
+export const awningsOf = (g) => (WORLDS[g.world] ?? WORLDS.street).awnings;
+
+// Does this throw get to targetX without coming down on an awning first?
+export function clearPath(g, angle, power, targetX) {
+  const from = hand(g);
+  const v = throwSpeed(power);
+  const vy = Math.sin(angle) * v;
+  return awningsOf(g).every((a) => {
+    const t = (vy + Math.sqrt(vy * vy + 2 * WORLD.gravity * (from.y - a.y))) / WORLD.gravity;
+    const x = from.x + Math.cos(angle) * v * t;
+    return x < a.x0 || x > a.x1 || x > targetX + 20;
+  });
+}
+
 // The throw that lands on a chosen spot: used when the player taps instead of dragging.
 export function aimAtPoint(g, x, y) {
   const from = hand(g);
   const dx = Math.max(6, x - from.x);
+  let covered = null;
   for (let power = 0.35; power <= 1.001; power += 0.05) {
     const angle = angleTo(dx, y - from.y, power);
-    if (angle !== null) return { angle, power: Math.min(1, power) };
+    if (angle === null) continue;
+    const aim = { angle, power: Math.min(1, power) };
+    if (clearPath(g, angle, aim.power, x)) return aim;
+    covered ??= aim;
   }
-  return { angle: Math.PI / 4, power: 1 }; // out of reach: as far as possible
+  return covered ?? { angle: Math.PI / 4, power: 1 }; // out of reach: as far as possible
 }
 
 function clamp(v, lo, hi) {
@@ -186,9 +205,25 @@ function moveEgg(g, e, dt) {
   const h = dt / n;
   for (let i = 0; i < n; i++) {
     e.age += h;
+    const above = e.y;
     e.x += e.vx * h;
     e.y += e.vy * h;
     e.vy -= WORLD.gravity * h;
+    const awning = above > e.y && awningsOf(g).find((a) => above > a.y && e.y <= a.y && e.x >= a.x0 && e.x <= a.x1);
+    if (awning) {
+      emit(g, 'awning', { x: e.x, y: awning.y, splat: !!e.bounced });
+      if (e.bounced) {
+        e.gone = true;
+        witness(g, e.x, null);
+        return;
+      }
+      e.bounced = true;
+      e.age = 0;
+      e.y = awning.y + 0.1;
+      e.vy = Math.max(170, -e.vy * RULES.bounce);
+      e.vx *= 0.75;
+      continue;
+    }
     const target = g.people.find((p) => canBeHit(p) && touches(e, p));
     if (target) {
       e.gone = true;
@@ -214,9 +249,10 @@ function touches(e, p) {
   return e.y - r <= top && Math.abs(e.x - p.x) <= half + r;
 }
 
-function award(g, p, base) {
-  const mult = multiplier(p.x);
+function award(g, p, e, base) {
+  const mult = multiplier(p.x) * (e.bounced ? RULES.trick : 1);
   const points = base * mult;
+  if (e.bounced) g.stats.tricks += 1;
   g.score += points;
   g.levelHits += 1;
   g.quiet = 0;
@@ -227,7 +263,7 @@ function award(g, p, base) {
 
 function hit(g, p, e) {
   const def = PEOPLE[p.type];
-  const at = { x: p.x, y: e.y, who: p.type, id: p.id };
+  const at = { x: p.x, y: e.y, who: p.type, id: p.id, from: Math.sign(e.vx) || 1, trick: !!e.bounced };
   if (p.umbrella) {
     p.umbrella = false;
     g.stats.blocked += 1;
@@ -239,7 +275,7 @@ function hit(g, p, e) {
   p.splats += 1;
   if (p.type === 'police') {
     const last = p.hits >= def.hits;
-    const won = award(g, p, last ? def.lastPoints : def.points);
+    const won = award(g, p, e, last ? def.lastPoints : def.points);
     if (last) {
       flee(p);
       g.stats.police += 1;
@@ -250,7 +286,7 @@ function hit(g, p, e) {
     emit(g, 'hit', { ...at, ...won, last });
   } else if (p.type === 'suit' && p.state !== 'angry') {
     const stopped = stopCall(g, p);
-    emit(g, 'hit', { ...at, ...award(g, p, def.points), stopped });
+    emit(g, 'hit', { ...at, ...award(g, p, e, def.points), stopped });
     p.state = 'angry';
     p.timer = def.shock; // stands stunned first, so a close hit is not an instant loss
     p.dir = -1;
@@ -258,7 +294,7 @@ function hit(g, p, e) {
     emit(g, 'angry', at);
   } else {
     const stopped = stopCall(g, p);
-    const won = award(g, p, p.state === 'angry' ? def.secondPoints : def.points);
+    const won = award(g, p, e, p.state === 'angry' ? def.secondPoints : def.points);
     emit(g, 'hit', { ...at, ...won, stopped });
     flee(p);
   }

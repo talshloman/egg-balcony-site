@@ -1,4 +1,4 @@
-import { APP, RULES } from './config.js';
+import { APP, RULES, WORLDS } from './config.js';
 import { createGame, step, throwEgg, startReload, aimAtPoint } from './engine.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
@@ -14,11 +14,12 @@ const EASY_PACE = 0.65; // accessible mode: the whole street is slower
 const saved = load();
 const canvas = $('street');
 const renderer = createRenderer(canvas);
-let game = createGame(Date.now());
+let game = createGame(Date.now(), saved.world);
 let screen = 'start'; // start | play | pause | over
 let last = 0;
 let pending = 0;
 let toastT = 0;
+let freeze = 0; // a blink of stillness when an egg lands, so hits feel heavy
 let oldBest = 0; // the record when this round started
 let beatT = 0; // seconds to the next heartbeat
 let closeSaid = false;
@@ -64,13 +65,16 @@ function load() {
   const points = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
   return {
     best: points(d.best),
-    bestEasy: points(d.bestEasy), // its own record, so neither mode spoils the other
+    bestEasy: points(d.bestEasy), // each world and mode has its own record
+    bestMarket: points(d.bestMarket),
+    bestMarketEasy: points(d.bestMarketEasy),
+    world: Object.hasOwn(WORLDS, d.world) ? d.world : 'street',
     easy: d.easy === true,
     sound: d.sound !== false,
     stats: d.stats !== false,
   };
 }
-const bestKey = () => (saved.easy ? 'bestEasy' : 'best');
+const bestKey = () => `best${saved.world === 'market' ? 'Market' : ''}${saved.easy ? 'Easy' : ''}`;
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(saved));
@@ -91,15 +95,16 @@ function show(name) {
 
 function newRound() {
   audio.unlock();
-  game = createGame(Date.now());
+  game = createGame(Date.now(), saved.world);
   renderer.reset();
   pending = 0;
+  freeze = 0;
   toastT = 0;
   oldBest = saved[bestKey()];
   beatT = 0;
   closeSaid = false;
   show('play');
-  stats.event('egg_round_start', { easy: saved.easy });
+  stats.event('egg_round_start', { world: saved.world, easy: saved.easy });
 }
 function pause() {
   input.cancel();
@@ -132,6 +137,8 @@ function finish() {
     callsStopped: s.callsStopped,
     policeBeaten: s.police,
     record,
+    tricks: s.tricks,
+    world: saved.world,
     easy: saved.easy,
   });
 }
@@ -172,8 +179,13 @@ function toast(text) {
 }
 
 function handle(e) {
-  renderer.onEvent(e);
+  renderer.onEvent(e, game);
   audio.play(e.type);
+  if (e.trick) audio.play('trick');
+  if (e.type === 'hit' && !calm.matches) {
+    freeze = e.last ? 0.09 : 0.045;
+    $('score').animate([{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }
   if (e.stopped) audio.play('stopped');
   if (e.type === 'hit') keepBest();
   if (e.type === 'police') toast(T.police);
@@ -210,6 +222,8 @@ function toggle(name) {
   settings();
 }
 function settings() {
+  document.querySelector(`[name=world][value=${saved.world}]`).checked = true;
+  $('world-hint').hidden = saved.world !== 'market';
   const best = saved[bestKey()];
   $('start-best').textContent = best ? T.best(best) : '';
   $('easy-hint').hidden = !saved.easy;
@@ -217,10 +231,19 @@ function settings() {
   for (const b of document.querySelectorAll('[data-toggle]')) b.textContent = T[b.dataset.toggle](saved[b.dataset.toggle]);
 }
 
+// People stroll by behind the first screen.
+function liveStreet(dt) {
+  step(game, dt);
+  game.quiet = 0; // no police before the round starts
+  game.events.length = 0;
+}
+
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
   last = now;
-  if (screen === 'play') {
+  if (screen === 'start' && !calm.matches) liveStreet(dt);
+  freeze = Math.max(0, freeze - dt);
+  if (screen === 'play' && freeze <= 0) {
     pending += dt * (saved.easy ? EASY_PACE : 1);
     while (pending >= STEP && !game.over) {
       step(game, STEP);
@@ -231,7 +254,7 @@ function frame(now) {
   }
   if (screen !== 'pause') toastT = Math.max(0, toastT - dt);
   $('toast').classList.toggle('on', toastT > 0 && screen === 'play');
-  renderer.draw(game, screen === 'pause' ? 0 : dt, screen === 'play' ? input.aim() : null);
+  renderer.draw(game, screen === 'pause' || freeze > 0 ? 0 : dt, screen === 'play' ? input.aim() : null);
   if (screen !== 'start') hud();
   requestAnimationFrame(frame);
 }
@@ -247,6 +270,15 @@ $('carton').addEventListener('click', () => {
   startReload(game);
   canvas.focus({ preventScroll: true });
 });
+for (const r of document.querySelectorAll('[name=world]')) {
+  r.addEventListener('change', () => {
+    saved.world = r.value;
+    save();
+    settings();
+    game = createGame(Date.now(), saved.world);
+    renderer.reset();
+  });
+}
 for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('click', () => toggle(b.dataset.toggle));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && screen === 'play') pause();

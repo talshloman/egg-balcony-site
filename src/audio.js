@@ -52,6 +52,8 @@ const SOUNDS = {
   },
   miss: () => noise(0.1, 0.22, 800),
   block: () => tone(180, 0.1, 'triangle', 0.3, 120),
+  awning: () => tone(150, 0.2, 'sine', 0.4, 330),
+  trick: () => [784, 1175, 1568].forEach((f, i) => tone(f, 0.12, 'triangle', 0.2, null, i * 0.06)),
   call: () => [0, 0.12, 0.34, 0.46].forEach((d) => tone(960, 0.09, 'square', 0.07, null, d)),
   stopped: () => [660, 990].forEach((f, i) => tone(f, 0.12, 'triangle', 0.2, null, i * 0.09)),
   police: () => [0, 0.28, 0.56].forEach((d) => tone(560, 0.28, 'sawtooth', 0.07, 860, d)),

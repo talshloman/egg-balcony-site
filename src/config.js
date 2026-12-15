@@ -22,6 +22,15 @@ export const WORLD = Object.freeze({
   eggRadius: 9,
 });
 
+// Places to play. An awning shields whoever is under it, but an egg bounces off
+// it once, and a hit after a bounce is worth double.
+export const WORLDS = Object.freeze({
+  street: { awnings: [] },
+  market: {
+    awnings: [[500, 610], [790, 910], [1090, 1210], [1400, 1520]].map(([x0, x1]) => ({ x0, x1, y: 152 })),
+  },
+});
+
 export const RULES = Object.freeze({
   eggs: 6,
   reloadTime: 1.5,
@@ -33,6 +42,8 @@ export const RULES = Object.freeze({
   maxPeople: 11, // passers-by, police not counted
   maxPolice: 6, // on the street or on the way; more than this is hopeless, not hard
   callStopBonus: 25,
+  trick: 2, // points multiplier for a hit after a bounce
+  bounce: 0.55, // share of the fall speed an awning gives back
   policeDelay: 1.6,
   quietPatrol: 15, // seconds without a hit before an officer comes anyway, so waiting never wins
   policeSlip: 1.5,
