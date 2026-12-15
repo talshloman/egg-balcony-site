@@ -8,6 +8,10 @@ export const APP = Object.freeze({
   // One Umami website for both games: umamiPath and the egg_ names keep them apart.
   umamiWebsiteId: '3a2d3c02-2d85-4d75-89ab-e1fde1dded01',
   umamiPath: '/egg-balcony',
+  // "Neighbours", two players at once. false: only a first screen opened with
+  // ?together shows the invitation button. The room server: server/room.js.
+  together: false,
+  rooms: 'wss://rooms.egg-balcony.workers.dev',
 });
 
 // World units: x grows away from the building, y grows up, the pavement is y=0.

@@ -93,7 +93,7 @@ h2 { font-size: 1.7rem; line-height: 1.2; font-weight: 700; margin-bottom: 8px; 
 .row { align-items: center; }
 .row button { font-size: .9rem; border-width: 2px; padding-inline: 12px; }
 .row a { color: inherit; padding: 12px 6px; }
-.dared #btn-install { display: none; } /* a challenge comes first, and low screens have no room for both */
+.dared #btn-install, .dared #btn-together { display: none; } /* a challenge comes first, and low screens have no room for both */
 a:focus-visible { outline: 4px solid var(--teal); border-radius: 6px; }
 .keys, .hint { font-size: .95rem; margin-top: 12px; }
 @media (pointer: coarse), (max-height: 430px) { .keys { display: none; } }
@@ -107,6 +107,9 @@ dd { font-size: 1.25rem; font-weight: 700; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
 .actions button { min-height: 48px; }
 .launch { display: grid; gap: 14px; justify-items: center; }
+#btn-together { display: grid; min-height: 48px; padding: 3px 22px 5px; color: inherit; text-decoration: none; line-height: 1.25; background: #fff; border: 3px solid var(--ink); border-radius: 14px; touch-action: manipulation; }
+#btn-together strong { font-weight: 700; }
+#btn-together small { font-size: .85rem; }
 fieldset { border: 0; padding: 0; display: flex; align-items: center; }
 #dare { display: grid; padding: 6px 16px 8px; border: 3px solid var(--ink); border-radius: 16px; background: #dff5ee; line-height: 1.35; }
 #dare strong { font-size: 1.15rem; font-weight: 700; }

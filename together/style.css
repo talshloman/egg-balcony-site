@@ -1,0 +1,15 @@
+/* On top of ../styles.css. Both sides of the street are in use, so the score goes in the middle. */
+#hud { justify-content: center; }
+#hud .box { order: 2; }
+#link { width: 100%; font: inherit; font-size: .9rem; padding: 10px; margin: 12px 0; border: 2px solid var(--ink); border-radius: 10px; text-align: center; background: #fff; color: inherit; user-select: text; -webkit-user-select: text; }
+#toast { top: 30%; }
+@media (max-height: 430px) and (orientation: landscape) { #toast { top: 34%; bottom: auto; } }
+/* Phone on its side: words on the right, buttons on the left, all centred. */
+@media (max-height: 430px) and (orientation: landscape) {
+  #start:not([hidden]) { display: grid; grid-template: "title launch" auto "rules launch" auto / 1fr auto; gap: 4px 20px; align-items: center; }
+  #start h1 { grid-area: title; margin: 0; }
+  #start ul { grid-area: rules; margin: 0; }
+  #start .launch { grid-area: launch; margin: 0; }
+}
+#join .primary { display: block; margin: 12px auto 0; }
+.links { margin-top: 0; }

@@ -7,6 +7,7 @@ import { createAnalytics } from './analytics.js';
 import { audio } from './audio.js';
 import { readDuel, writeDuel, duelResult } from './duel.js';
 import { T } from './strings.js';
+import { fillPhone } from './fullscreen.js';
 import { keepOffline, installButton } from './install.js';
 
 const $ = (id) => document.getElementById(id);
@@ -102,18 +103,6 @@ function show(name) {
   $('hud').inert = name !== 'play';
   if (name === 'play') canvas.focus({ preventScroll: true });
   else $(name).querySelector('.primary').focus({ preventScroll: true });
-}
-
-// Phones: the whole screen, sideways. Browser bars leave too little height.
-// Where this is not allowed (iPhone, some browsers) the game plays in the page.
-async function fillPhone() {
-  if (!matchMedia('(pointer: coarse)').matches || document.fullscreenElement) return;
-  try {
-    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await globalThis.screen.orientation.lock('landscape');
-  } catch {
-    /* not supported: keep playing in the page */
-  }
 }
 
 // Phones only: their own share sheet. Browsers without one get the text copied.
@@ -409,6 +398,10 @@ addEventListener('pointerdown', () => document.documentElement.classList.remove(
 new ResizeObserver(() => renderer.resize()).observe(canvas);
 
 keepOffline(() => screen === 'start');
+// Playing together needs a connection; everything else here does not.
+const offerTogether = () => ($('btn-together').hidden = !navigator.onLine || !(APP.together || new URLSearchParams(location.search).has('together')));
+offerTogether();
+for (const e of ['online', 'offline']) addEventListener(e, offerTogether);
 installButton($('btn-install'), (how) => {
   $('install-hint').textContent = T.install[how];
   for (const id of ['world-hint', 'easy-hint']) $(id).hidden = true; // one explanation at a time fits a phone
