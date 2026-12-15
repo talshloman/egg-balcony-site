@@ -94,6 +94,7 @@
 <link rel="modulepreload" href="src/analytics.js">
 <link rel="modulepreload" href="src/audio.js">
 <link rel="modulepreload" href="src/cast.js">
+<link rel="modulepreload" href="src/compat.js">
 <link rel="modulepreload" href="src/config.js">
 <link rel="modulepreload" href="src/engine.js">
 <link rel="modulepreload" href="src/input.js">
@@ -107,6 +108,14 @@
 <canvas id="street" tabindex="0" role="application" aria-label="הרחוב שמתחת למרפסת. חצים מכוונים, רווח זורק, R פותח תבנית חדשה, W ו-S בורחים לקומה אחרת, P עוצר."></canvas>
 
 <div id="hud" role="region" aria-label="מצב המשחק" hidden>
+  <div id="escape" role="group" aria-labelledby="escape-title" hidden>
+    <strong id="escape-title"></strong>
+    <div class="bar"><div id="escape-bar"></div></div>
+    <div class="ways">
+    <button type="button" id="btn-up" aria-keyshortcuts="W"></button>
+      <button type="button" id="btn-down" aria-keyshortcuts="S"></button>
+    </div>
+  </div>
   <div class="box" id="box">
     <strong id="score">0</strong>
     <span id="floor"></span>
@@ -120,23 +129,20 @@
   <button type="button" id="carton"></button>
   <button type="button" id="btn-pause" aria-label="הפסקה"><i></i><i></i></button>
 </div>
-<div id="escape" role="group" aria-labelledby="escape-title" hidden>
-  <strong id="escape-title"></strong>
-  <div class="bar"><div id="escape-bar"></div></div>
-  <button type="button" id="btn-up" aria-keyshortcuts="W"></button>
-  <button type="button" id="btn-down" aria-keyshortcuts="S"></button>
-</div>
 <p id="say" class="say" role="alert"></p>
 <p id="toast" role="status"></p>
 
 <main>
   <section id="start" class="panel" aria-labelledby="start-title">
+    <div class="intro">
     <h1 id="start-title">ביצים מהמרפסת</h1>
+    <p id="rotate">הכי כיף לרוחב: כדאי לסובב את הטלפון</p>
     <ul>
       <li>גוררים אחורה ומשחררים כדי לזרוק. ככל שהפגיעה רחוקה יותר, היא שווה יותר.</li>
       <li>מישהו מתקשר למשטרה? פגיעה בזמן מנתקת את השיחה.</li>
       <li>נכנסו לבניין? בורחים בחבל או בסולם לקומה אחרת, בתמורה לנקודות.</li>
     </ul>
+    </div>
     <div class="launch">
       <fieldset>
         <legend>איפה זורקים?</legend>
@@ -155,7 +161,7 @@
       <a href="guide.html">איך משחקים</a>
       <a href="privacy.html">פרטיות</a>
     </div>
-    <p id="easy-hint" class="hint" role="status" hidden>הרחוב איטי יותר, ואפשר ללחוץ על המקום שאליו זורקים במקום לגרור. למצב הזה יש שיא נפרד.</p>
+    <p id="easy-hint" class="hint" role="status" hidden>רחוב איטי יותר, ולחיצה על מקום זורקת אליו. השיא נפרד.</p>
   </section>
 
   <section id="pause" class="panel" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
@@ -180,7 +186,6 @@
   </section>
 </main>
 
-<p id="rotate">סובבו את הטלפון לרוחב כדי לראות את הרחוב גדול יותר</p>
 <p id="from-file" hidden>המשחק לא נפתח ישירות מהקובץ. לחיצה כפולה על play.cmd באותה תיקייה תפעיל אותו.</p>
 <script src="src/from-file.js"></script>
 <script type="module" src="src/main.js"></script>

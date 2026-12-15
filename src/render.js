@@ -6,6 +6,7 @@ import { INK, YOLK, WHITE, clamp, easeOut, spring, createPen, createSprites } fr
 import { createScenery } from './scenery.js';
 import { createCast } from './cast.js';
 
+const HEAD = 84; // room above the hand for the thrower's head
 const GROUND = 74; // world units of pavement and road below y=0
 
 export function createRenderer(canvas) {
@@ -21,6 +22,7 @@ export function createRenderer(canvas) {
   let h = 0;
   let dpr = 1;
   let view = WORLD.viewW[0];
+  let s = 1; // screen pixels per world unit
   let T = 0; // drawing clock, stops while paused
   let fx = []; // drops, shells, texts, rings, lost umbrellas
   let puddles = [];
@@ -37,9 +39,10 @@ export function createRenderer(canvas) {
 
   // Screen pixels to street coordinates.
   function toWorld(px, py) {
-    const s = w / view;
     return { x: px / s, y: (h - GROUND * s - py) / s };
   }
+
+  const toScreen = (x, y) => ({ x: x * s, y: h - (GROUND + y) * s });
 
   function reset() {
     fx = [];
@@ -119,7 +122,8 @@ export function createRenderer(canvas) {
     }
     view = camera.x;
     shake = Math.max(0, shake - dt * 26);
-    const s = w / view;
+    // As wide as the street, unless that pushes the balcony off the top.
+    s = Math.min(w / view, h / (lift.x + HEAD + GROUND));
     const base = h - GROUND * s;
     sprites.scale(s * dpr);
     const eye = g.eggs.length ? g.eggs[0] : null;
@@ -146,6 +150,7 @@ export function createRenderer(canvas) {
     const order = [...g.people].sort((a, b) => (a.look % 4) - (b.look % 4) || a.id - b.id);
     for (const p of order) if (p.state !== 'search' && !(p.state === 'inside' && p.x <= WORLD.stairsX)) cast.person(p, g, dt, T, eye);
     if (g.world === 'market') scenery.awnings(dt, T);
+    if (w / s > view + 1) scenery.corner(view); // a wide, short screen: people come from behind it
     if (aim) preview(g, aim);
     for (const e of g.eggs) flying(e);
     for (const p of order) if (!indoors.includes(p)) bubble(p, g);
@@ -300,5 +305,5 @@ export function createRenderer(canvas) {
     fx = fx.filter((f) => f.t < f.life);
   }
 
-  return { resize, reset, toWorld, draw, onEvent, celebrate };
+  return { resize, reset, toWorld, toScreen, draw, onEvent, celebrate };
 }

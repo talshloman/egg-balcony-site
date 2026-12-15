@@ -1,3 +1,4 @@
+import './compat.js';
 import { APP, RULES, WORLDS } from './config.js';
 import { createGame, step, throwEgg, startReload, aimAtPoint, intruder, escapes, escape } from './engine.js';
 import { createRenderer } from './render.js';
@@ -71,7 +72,7 @@ function load() {
     bestEasy: points(d.bestEasy), // each world and mode has its own record
     bestMarket: points(d.bestMarket),
     bestMarketEasy: points(d.bestMarketEasy),
-    world: Object.hasOwn(WORLDS, d.world) ? d.world : 'street',
+    world: Object.keys(WORLDS).includes(d.world) ? d.world : 'street',
     easy: d.easy === true,
     sound: d.sound !== false,
     stats: d.stats !== false,
@@ -96,8 +97,21 @@ function show(name) {
   else $(name).querySelector('.primary').focus({ preventScroll: true });
 }
 
+// Phones: the whole screen, sideways. Browser bars leave too little height.
+// Where this is not allowed (iPhone, some browsers) the game plays in the page.
+async function fillPhone() {
+  if (!matchMedia('(pointer: coarse)').matches || document.fullscreenElement) return;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await globalThis.screen.orientation.lock('landscape');
+  } catch {
+    /* not supported: keep playing in the page */
+  }
+}
+
 function newRound() {
   audio.unlock();
+  fillPhone();
   game = createGame(Date.now(), saved.world);
   renderer.reset();
   pending = 0;
@@ -339,6 +353,7 @@ requestAnimationFrame(frame);
 // Lets automated checks on this machine read and drive the round.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   globalThis.__egg = {
+    toScreen: renderer.toScreen,
     get game() {
       return game;
     },

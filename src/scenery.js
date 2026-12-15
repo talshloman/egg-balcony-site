@@ -128,20 +128,20 @@ export function createScenery(c, pen, sprites) {
   function street(world) {
     const market = world === 'market';
     c.fillStyle = market ? '#ecd2a2' : '#d8dde2';
-    c.fillRect(-50, 0, 2000, 28);
+    c.fillRect(-50, 0, 3000, 28);
     c.fillStyle = market ? '#d9b67e' : '#b9c1c9';
-    for (let x = 0; x < 1900; x += 60) c.fillRect(x, 0, 2, 24);
+    for (let x = 0; x < 2900; x += 60) c.fillRect(x, 0, 2, 24);
     if (market) for (let x = 30; x < 1900; x += 60) c.fillRect(x, 12, 2, 14);
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 40; i++) {
       c.fillStyle = market ? (i % 2 ? '#cfa066' : '#e0b87c') : i % 2 ? '#f5f5f0' : '#3f7cac';
       c.fillRect(-50 + i * 80, 21, 80, 9);
     }
     c.fillStyle = market ? '#8a6f63' : '#565d70';
-    c.fillRect(-50, 30, 2000, 200);
+    c.fillRect(-50, 30, 3000, 200);
     c.fillStyle = 'rgba(43,37,64,.2)';
-    c.fillRect(-50, 30, 2000, 5);
+    c.fillRect(-50, 30, 3000, 5);
     c.fillStyle = market ? 'rgba(255,240,207,.25)' : '#e9e6d8';
-    for (let x = 10; x < 1900; x += 110) {
+    for (let x = 10; x < 2900; x += 110) {
       c.beginPath();
       c.roundRect(x, 60, 56, 5, 2.5);
       c.fill();
@@ -216,6 +216,21 @@ export function createScenery(c, pen, sprites) {
   }
 
   // ---------- the cute building ----------
+  // The building at the far corner, seen only on very wide, short screens.
+  const corner = (view) => {
+    c.save();
+    c.translate(view, 0);
+    sprites.draw('corner', -12, -700, 1000, 704, (k, pen) => {
+      pen.shape('#f3d9a4', () => k.rect(0, -680, 1100, 680), 4);
+      k.fillStyle = 'rgba(255,255,255,.22)';
+      for (let y = -600; y < -20; y += 74) for (let x = 24; x < 1000; x += 84) k.fillRect(x + (y % 5), y, 15, 4);
+      pen.shape('#fff3ea', () => k.rect(-9, -694, 1100, 16), 3);
+      for (const y of [-92, ...WORLD.handY.map((hand) => -hand - 28)]) {
+        for (let x = 44; x < 1000; x += 112) flowerWindow(k, pen, x, y, (x + y) % 3 === 0);
+      }
+    });
+    c.restore();
+  };
   function building(floor, T) {
     sprites.draw(`building${floor}`, -62, -660, 310, 664, (k, own) => paintBuilding(k, own, floor));
     for (const y of [-92, ...WORLD.handY.map((hand) => -hand - 28)]) flowers(y === -92 ? 30 : 28, y, T + y);
@@ -343,5 +358,5 @@ export function createScenery(c, pen, sprites) {
     else pen.circle(x + 14, y - 19, 1.5);
   }
 
-  return { sky, backdrop, street, distanceMarks, stalls, awnings, building, stairwell, openDoor, rail, dent };
+  return { sky, backdrop, street, distanceMarks, stalls, awnings, corner, building, stairwell, openDoor, rail, dent };
 }
