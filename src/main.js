@@ -1,5 +1,5 @@
 import { APP, RULES, WORLDS } from './config.js';
-import { createGame, step, throwEgg, startReload, aimAtPoint } from './engine.js';
+import { createGame, step, throwEgg, startReload, aimAtPoint, intruder, escapes, escape } from './engine.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createAnalytics } from './analytics.js';
@@ -19,6 +19,7 @@ let screen = 'start'; // start | play | pause | over
 let last = 0;
 let pending = 0;
 let toastT = 0;
+let cheered = false; // the record was already celebrated in this round
 let freeze = 0; // a blink of stillness when an egg lands, so hits feel heavy
 let oldBest = 0; // the record when this round started
 let beatT = 0; // seconds to the next heartbeat
@@ -50,6 +51,8 @@ const input = createInput(canvas, {
       if (screen === 'play') pause();
       else if (screen === 'pause') resume();
     }
+    if (code === 'KeyW') run('up');
+    if (code === 'KeyS') run('down');
     if (code === 'KeyR' && screen === 'play') startReload(game);
     if (code === 'KeyM') toggle('sound');
   },
@@ -99,6 +102,7 @@ function newRound() {
   renderer.reset();
   pending = 0;
   freeze = 0;
+  cheered = false;
   toastT = 0;
   oldBest = saved[bestKey()];
   beatT = 0;
@@ -138,6 +142,7 @@ function finish() {
     policeBeaten: s.police,
     record,
     tricks: s.tricks,
+    escapes: s.escapes,
     world: saved.world,
     easy: saved.easy,
   });
@@ -146,13 +151,16 @@ function finish() {
 // Saved the moment it is beaten, so leaving in the middle of a round keeps it.
 function keepBest() {
   const key = bestKey();
-  if (game.score > saved[key]) {
-    if (oldBest && saved[key] === oldBest) {
-      toast(T.record);
-      audio.play('record');
-      renderer.celebrate();
-    }
-    saved[key] = game.score;
+  if (oldBest && !cheered && game.score > oldBest) {
+    cheered = true;
+    toast(T.record);
+    audio.play('record');
+    renderer.celebrate();
+  }
+  // Points spent on an escape are gone from the record too.
+  const best = Math.max(oldBest, game.score);
+  if (best !== saved[key]) {
+    saved[key] = best;
     save();
   }
   return game.score > oldBest;
@@ -187,9 +195,12 @@ function handle(e) {
     $('score').animate([{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }
   if (e.stopped) audio.play('stopped');
-  if (e.type === 'hit') keepBest();
+  if (e.type === 'hit' || e.type === 'escape') keepBest();
+  if (e.type === 'enter') $('say').textContent = T.alarm(e.who, escapes(game), game.escapeCost); // seen in the panel, heard by screen readers
+  if (e.type === 'escape' || e.type === 'over') $('say').textContent = '';
+  if (e.type === 'fooled') toast(T.fooled[e.who]);
   if (e.type === 'police') toast(T.police);
-  if (e.type === 'level') toast(e.climbed ? T.climbed(e.level) : T.harder);
+  if (e.type === 'level') toast(e.climbed ? T.climbed(e.floor + 1) : T.harder);
   if (e.type === 'over') finish();
 }
 
@@ -200,7 +211,7 @@ function put(id, text) {
 }
 function hud() {
   put('score', game.score);
-  put('floor', T.floor(game.level));
+  put('floor', T.floor(game.rules.floor + 1, game.level));
   // The race to the record, once there is one to beat.
   const beaten = oldBest > 0 && game.score > oldBest;
   $('race').hidden = !oldBest;
@@ -214,6 +225,34 @@ function hud() {
   if (box.getAttribute('aria-label') !== label) box.setAttribute('aria-label', label);
   [...box.children].forEach((el, i) => el.classList.toggle('used', i >= game.eggsLeft));
   box.classList.toggle('loading', game.reload > 0);
+}
+
+// The way out, shown only while somebody is on the stairs to our floor.
+function run(way) {
+  if (screen !== 'play' || !escape(game, way)) return;
+  input.cancel();
+  canvas.focus({ preventScroll: true });
+}
+function escapePanel() {
+  const who = screen === 'play' ? intruder(game) : null;
+  const ways = escapes(game);
+  const open = !!who && (ways.up || ways.down);
+  if (!open && $('escape').contains(document.activeElement)) canvas.focus({ preventScroll: true });
+  $('escape').hidden = !open;
+  if (!open) return;
+  put('escape-title', T.inside[who.type]);
+  $('escape-bar').style.transform = `scaleX(${Math.max(0, who.timer / RULES.stairs[who.goal])})`;
+  for (const way of ['up', 'down']) {
+    const b = $(`btn-${way}`);
+    b.hidden = !ways[way];
+    b.disabled = ways.missing > 0;
+    const price = T.price(game.escapeCost, ways.missing);
+    if (b.dataset.price === price) continue;
+    b.dataset.price = price;
+    const small = document.createElement('small');
+    small.textContent = price;
+    b.replaceChildren(T.escape[way], small);
+  }
 }
 
 function toggle(name) {
@@ -256,6 +295,7 @@ function frame(now) {
   $('toast').classList.toggle('on', toastT > 0 && screen === 'play');
   renderer.draw(game, screen === 'pause' || freeze > 0 ? 0 : dt, screen === 'play' ? input.aim() : null);
   if (screen !== 'start') hud();
+  escapePanel();
   requestAnimationFrame(frame);
 }
 
@@ -265,6 +305,8 @@ $('btn-again').addEventListener('click', newRound);
 $('btn-restart').addEventListener('click', newRound);
 $('btn-resume').addEventListener('click', resume);
 $('btn-pause').addEventListener('click', pause);
+$('btn-up').addEventListener('click', () => run('up'));
+$('btn-down').addEventListener('click', () => run('down'));
 $('carton').addEventListener('click', () => {
   if (screen !== 'play') return;
   startReload(game);

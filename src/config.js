@@ -12,7 +12,8 @@ export const APP = Object.freeze({
 
 // World units: x grows away from the building, y grows up, the pavement is y=0.
 export const WORLD = Object.freeze({
-  doorX: 205, // a threat that gets here ends the game
+  doorX: 205, // a threat that gets here enters the building
+  stairsX: 143, // inside the door
   handX: 250, // where eggs leave the hand
   handY: [195, 345, 495], // per floor
   viewW: [1150, 1400, 1700], // a higher floor shows more street
@@ -47,6 +48,12 @@ export const RULES = Object.freeze({
   policeDelay: 1.6,
   quietPatrol: 15, // seconds without a hit before an officer comes anyway, so waiting never wins
   policeSlip: 1.5,
+  stairs: [3, 3.5, 4], // seconds from the door to each floor: the time left to run
+  searchTime: 1, // looking around an empty balcony
+  ropeTime: 0.8, // down is quicker than up
+  ladderTime: 1.4,
+  escapeCost: 100, // points for the first escape
+  escapeStep: 50, // and this much more each time, so running never replaces aiming
 });
 
 export const PEOPLE = Object.freeze({

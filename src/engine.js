@@ -23,7 +23,9 @@ export function createGame(seed = 1, world = 'street') {
     eggsLeft: RULES.eggs,
     reload: 0,
     gap: 0,
-    climb: 0,
+    climb: 0, // seconds left on the way to another floor
+    move: null, // how: { kind: 'stairs' | 'rope' | 'ladder', from, time }
+    escapeCost: RULES.escapeCost,
     spawnIn: 0.4,
     patrolIn: 0,
     quiet: 0, // seconds since the last hit
@@ -33,7 +35,7 @@ export function createGame(seed = 1, world = 'street') {
     events: [], // the caller drains this every frame
     over: null,
     nextId: 1,
-    stats: { thrown: 0, hits: 0, blocked: 0, calls: 0, callsStopped: 0, police: 0, tricks: 0, farthest: 0 },
+    stats: { thrown: 0, hits: 0, blocked: 0, calls: 0, callsStopped: 0, police: 0, tricks: 0, escapes: 0, farthest: 0 },
   };
   for (const [x, dir] of [[620, -1], [880, 1]]) addPerson(g, 'walker', x, dir);
   return g;
@@ -44,7 +46,41 @@ export const viewWidth = (g) => WORLD.viewW[g.rules.floor];
 export const hand = (g) => ({ x: WORLD.handX, y: WORLD.handY[g.rules.floor] });
 export const multiplier = (x) => 1 + Math.max(0, Math.floor((x - WORLD.handX) / RULES.distanceStep));
 export const throwSpeed = (power) => WORLD.minThrow + (WORLD.maxThrow - WORLD.minThrow) * clamp(power, 0, 1);
-export const isThreat = (p) => p.state === 'angry' || (p.type === 'police' && p.state !== 'flee');
+const CALM = new Set(['flee', 'inside', 'search', 'leave']);
+export const isThreat = (p) => p.state === 'angry' || (p.type === 'police' && !CALM.has(p.state));
+
+// Whoever is on the stairs to the balcony we are on, the closest first.
+export const intruder = (g) =>
+  g.people.filter((p) => p.state === 'inside' && p.goal === g.rules.floor).sort((a, b) => a.timer - b.timer)[0] ?? null;
+
+// Ways out right now. up: ladder, down: rope.
+export function escapes(g) {
+  const open = !g.over && g.climb <= 0 && !!intruder(g);
+  return {
+    up: open && g.rules.floor < WORLD.handY.length - 1,
+    down: open && g.rules.floor > 0,
+    missing: Math.max(0, g.escapeCost - g.score), // points still needed
+  };
+}
+
+export function escape(g, way) {
+  const can = escapes(g);
+  if (!can[way] || can.missing) return false;
+  const cost = g.escapeCost;
+  g.score -= cost;
+  g.escapeCost += RULES.escapeStep;
+  g.stats.escapes += 1;
+  const kind = way === 'up' ? 'ladder' : 'rope';
+  goTo(g, g.rules.floor + (way === 'up' ? 1 : -1), kind, way === 'up' ? RULES.ladderTime : RULES.ropeTime);
+  emit(g, 'escape', { kind, cost });
+  return true;
+}
+
+function goTo(g, floor, kind, time) {
+  g.move = { kind, from: g.rules.floor, time };
+  g.climb = time;
+  g.rules = { ...g.rules, floor };
+}
 
 // Flattest throw that passes through a point dx ahead and dy above the hand, or null.
 export function angleTo(dx, dy, power) {
@@ -153,7 +189,7 @@ export function step(g, dt) {
     movePerson(g, p, dt);
     if (g.over) return;
   }
-  const edge = viewWidth(g) + 160;
+  const edge = (g.climb > 0 ? Math.max(...WORLD.viewW) : viewWidth(g)) + 160; // nobody vanishes while the view moves
   g.people = g.people.filter((p) => p.x > -130 && p.x < edge);
 }
 
@@ -195,7 +231,7 @@ function spawn(g, dt) {
 }
 
 function sendPolice(g, delay) {
-  const active = g.people.filter((p) => p.type === 'police' && p.state !== 'flee').length;
+  const active = g.people.filter((p) => p.type === 'police' && p.state !== 'flee' && p.state !== 'leave').length;
   if (active + g.policeIn.length < RULES.maxPolice) g.policeIn.push(delay);
 }
 
@@ -239,7 +275,7 @@ function moveEgg(g, e, dt) {
   }
 }
 
-const canBeHit = (p) => p.state !== 'flee' && p.state !== 'slip';
+const canBeHit = (p) => !['flee', 'slip', 'inside', 'search'].includes(p.state);
 
 function touches(e, p) {
   const def = PEOPLE[p.type];
@@ -281,6 +317,7 @@ function hit(g, p, e) {
       g.stats.police += 1;
     } else {
       p.state = 'slip';
+      p.dir = -1; // an officer who was leaving is after us again
       p.timer = RULES.policeSlip;
     }
     emit(g, 'hit', { ...at, ...won, last });
@@ -351,11 +388,39 @@ function movePerson(g, p, dt) {
     p.timer -= dt;
     return;
   }
+  if (p.state === 'inside' || p.state === 'search') return indoors(g, p, dt);
   p.x += p.dir * p.speed * dt;
   p.walked += p.speed * dt;
   if (isThreat(p) && p.x <= WORLD.doorX) {
+    p.state = 'inside';
+    p.goal = g.rules.floor; // heads for the balcony we are on now
+    p.timer = RULES.stairs[p.goal];
+    emit(g, 'enter', { who: p.type });
+  }
+}
+
+// Up the stairs. Finds us only if we are still on the same floor.
+function indoors(g, p, dt) {
+  if (p.x > WORLD.stairsX) {
+    p.x = Math.max(WORLD.stairsX, p.x - p.speed * dt);
+    p.walked += p.speed * dt;
+  }
+  p.timer -= dt;
+  if (p.timer > 0) return;
+  if (p.state === 'inside' && p.goal === g.rules.floor) {
     g.over = { who: p.type, time: g.time };
     emit(g, 'over', { who: p.type });
+  } else if (p.state === 'inside') {
+    p.state = 'search';
+    p.timer = RULES.searchTime;
+    emit(g, 'fooled', { who: p.type });
+  } else {
+    // nobody here: back to strolling, away from the building
+    p.state = p.type === 'police' ? 'leave' : 'walk';
+    p.timer = 0;
+    p.x = WORLD.stairsX;
+    p.dir = 1;
+    p.speed = PEOPLE[p.type].speed * g.rules.speed;
   }
 }
 
@@ -364,11 +429,11 @@ function checkLevel(g) {
   const before = g.rules.floor;
   g.level += 1;
   g.levelHits = 0;
-  g.rules = levelRules(g.level);
+  g.rules = { ...levelRules(g.level), floor: before };
   g.eggsLeft = RULES.eggs;
   g.reload = 0;
   if (g.rules.patrolEvery && !g.patrolIn) g.patrolIn = g.rules.patrolEvery;
-  const climbed = g.rules.floor > before;
-  if (climbed) g.climb = RULES.climbTime;
-  emit(g, 'level', { level: g.level, climbed });
+  const climbed = before < WORLD.handY.length - 1; // one floor up from wherever we are
+  if (climbed) goTo(g, before + 1, 'stairs', RULES.climbTime);
+  emit(g, 'level', { level: g.level, climbed, floor: g.rules.floor });
 }

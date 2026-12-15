@@ -1,0 +1,36 @@
+{
+ "name": "ביצים מהמרפסת",
+ "short_name": "ביצים",
+ "description": "זורקים ביצים מהמרפסת, מנתקים שיחות למשטרה ובורחים בחבל לפני שהשוטר מגיע. משחק חינמי בדפדפן, במחשב ובטלפון, בלי הרשמה ובלי פרסומות.",
+ "lang": "he",
+ "dir": "rtl",
+ "id": "/egg-balcony-site/",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#5cbfe0",
+ "theme_color": "#5cbfe0",
+ "categories": [
+  "games",
+  "entertainment"
+ ],
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

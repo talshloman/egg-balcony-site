@@ -62,6 +62,9 @@ const SOUNDS = {
   level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.2, null, i * 0.1)),
   heart: () => [0, 0.14].forEach((d, i) => tone(i ? 62 : 78, 0.13, 'sine', 0.75, 45, d)),
   record: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.2, 'triangle', 0.24, null, i * 0.09)),
+  enter: () => [0, 0.16, 0.32].forEach((d) => tone(130, 0.1, 'square', 0.16, 70, d)),
+  escape: () => tone(300, 0.4, 'sine', 0.25, 900),
+  fooled: () => [523, 698, 880].forEach((f, i) => tone(f, 0.13, 'triangle', 0.2, null, i * 0.08)),
   over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.26, 'triangle', 0.24, null, i * 0.2)),
 };
 

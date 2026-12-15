@@ -222,6 +222,28 @@ export function createScenery(c, pen, sprites) {
     laundry(-WORLD.handY[0] + 46, T);
     cat(116, -WORLD.handY[2] + 9, T);
   }
+  // The stairwell windows light up floor by floor as somebody climbs.
+  function stairwell(p, T, peek) {
+    const rows = [-92, ...WORLD.handY.map((hand) => -hand - 28)];
+    const k = p.state === 'search' ? 1 : clamp(1 - p.timer / RULES.stairs[p.goal]);
+    const y = rows[0] + (rows[p.goal + 1] - rows[0]) * k;
+    rows.forEach((row, i) => {
+      if (p.x > WORLD.stairsX || y > row + 60 || y < row - 24) return; // gone once the head is above the window
+      const x = i ? 28 : 30;
+      c.save();
+      c.beginPath();
+      c.roundRect(x + 1.5, row + 1.5, 43, 47, 4);
+      c.clip();
+      c.fillStyle = '#ffe9a8';
+      c.fillRect(x, row, 46, 50);
+      peek(p, x + 23, y + 45, T);
+      c.restore();
+    });
+    if (p.state === 'search') pen.label('?', 51, rows[p.goal + 1] - 12 - Math.abs(Math.sin(T * 6)) * 5, 38, '#fff');
+  }
+  function openDoor() {
+    pen.shape('#3a2f4d', () => c.roundRect(116, -92, 54, 92, [24, 24, 0, 0]), 3);
+  }
   function flowers(x, y, T) {
     for (let i = 0; i < 4; i++) {
       const fx = x + 5 + i * 12 + Math.sin(T * 1.7 + i) * 1.2;
@@ -321,5 +343,5 @@ export function createScenery(c, pen, sprites) {
     else pen.circle(x + 14, y - 19, 1.5);
   }
 
-  return { sky, backdrop, street, distanceMarks, stalls, awnings, building, rail, dent };
+  return { sky, backdrop, street, distanceMarks, stalls, awnings, building, stairwell, openDoor, rail, dent };
 }

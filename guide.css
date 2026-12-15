@@ -1,0 +1,17 @@
+body { font: 17px/1.65 system-ui, "Segoe UI", Arial, sans-serif; color: #2b2540; background: #dff5ee; margin: 0; }
+main { max-width: 760px; margin: 0 auto; padding: 28px 18px 64px; }
+article { background: #fffdf6; border: 3px solid #2b2540; border-radius: 18px; padding: 10px 24px 22px; }
+h1 { font-size: 1.8em; line-height: 1.2; text-wrap: balance; }
+h2 { font-size: 1.3em; line-height: 1.3; margin: 1.5em 0 .3em; }
+h3 { font-size: 1.05em; margin: 1.1em 0 0; }
+p { margin: .5em 0; }
+li { margin: .35em 0; }
+a { color: #14595b; }
+a:focus-visible { outline: 4px solid #1f8a8c; outline-offset: 2px; border-radius: 4px; }
+img { display: block; width: 100%; height: auto; border: 3px solid #2b2540; border-radius: 14px; box-sizing: border-box; margin: 14px 0 4px; }
+figure { margin: 0; }
+figcaption { font-size: .9em; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: start; padding: 8px 6px; border-bottom: 1px solid #cfc9da; vertical-align: top; }
+.play { display: inline-block; margin: 14px 0 6px; padding: 12px 30px; font-size: 1.2em; font-weight: 700; color: #2b2540; background: #ffb703; border: 3px solid #2b2540; border-radius: 14px; text-decoration: none; }
+nav { font-size: .95em; padding: 4px 4px 12px; }

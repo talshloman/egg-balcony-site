@@ -53,6 +53,7 @@ export function createRenderer(canvas) {
 
   // Visual effects for engine events.
   function onEvent(e, g) {
+    if (e.type === 'escape') text(330, hand(g).y + 60, `-${e.cost}`, '#ff8a8a', 32);
     if (e.type === 'throw') cast.onThrow();
     if (e.type === 'miss') {
       puddles.push({ x: e.x, age: 0 });
@@ -137,14 +138,17 @@ export function createRenderer(canvas) {
     }
     puddles = puddles.filter((p) => p.age < 7);
     scenery.building(g.rules.floor, T);
+    const indoors = g.people.filter((p) => p.state === 'inside' || p.state === 'search');
+    if (g.people.some((p) => (p.state === 'inside' && p.x > WORLD.stairsX) || (p.dir === 1 && p.x < 200 && (p.state === 'leave' || p.state === 'walk')))) scenery.openDoor();
+    for (const p of indoors) scenery.stairwell(p, T, cast.peek);
     cast.thrower(g, aim, dt, T, -hand(g).y, eye);
     scenery.rail(196, 238, -hand(g).y + 46); // in front of the body
     const order = [...g.people].sort((a, b) => (a.look % 4) - (b.look % 4) || a.id - b.id);
-    for (const p of order) cast.person(p, g, dt, T, eye);
+    for (const p of order) if (p.state !== 'search' && !(p.state === 'inside' && p.x <= WORLD.stairsX)) cast.person(p, g, dt, T, eye);
     if (g.world === 'market') scenery.awnings(dt, T);
     if (aim) preview(g, aim);
     for (const e of g.eggs) flying(e);
-    for (const p of order) bubble(p, g);
+    for (const p of order) if (!indoors.includes(p)) bubble(p, g);
     effects(dt);
     warning(g);
     c.restore();
@@ -219,7 +223,7 @@ export function createRenderer(canvas) {
       c.restore();
     } else if (p.state === 'angry') {
       pen.label('!', p.x, y + 14 - (calm.matches ? 0 : Math.abs(Math.sin(T * 9)) * 7), 44, '#ff4d4d');
-    } else if (p.type === 'police' && p.state !== 'flee') {
+    } else if (p.type === 'police' && p.state !== 'flee' && p.state !== 'leave') {
       const need = PEOPLE.police.hits - p.hits; // eggs still needed
       for (let i = 0; i < PEOPLE.police.hits; i++) {
         c.save();

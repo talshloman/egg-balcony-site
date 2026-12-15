@@ -1,6 +1,6 @@
 // The people: a small skeleton with knees and elbows, and the thrower.
 // Poses follow the game state; springs and followers make them move like bodies.
-import { PEOPLE, RULES } from './config.js';
+import { PEOPLE, WORLD } from './config.js';
 import { INK, YOLK, WHITE, clamp, lerp, easeOut, easeInOut, follow, spring, joint } from './pen.js';
 
 const SHIRTS = ['#f0603a', '#2f93bd', '#8a68bb', '#3fae68', '#ea7fa4', '#f7ab3c'];
@@ -52,7 +52,7 @@ export function createCast(c, pen, calm, sprites) {
     const m = mood(p);
     const stunned = p.state === 'angry' && p.timer > 0;
     const run = p.state === 'flee' || (p.state === 'angry' && !stunned);
-    const moving = p.state === 'walk' || run;
+    const moving = run || ['walk', 'leave', 'inside'].includes(p.state);
     const speed = p.speed || 0;
     if (m.state !== p.state) {
       if (p.state === 'slip') m.slipT = 0;
@@ -187,6 +187,17 @@ export function createCast(c, pen, calm, sprites) {
     m.ages.forEach((age, i) => splat([4, -2, 6][i % 3], [neck + 12, neck - 12, neck + 22][i % 3], age));
     c.restore();
     if (fall > 0.95) stars(p.x - p.dir * H * 0.34, -26 + lane, T);
+  }
+
+  // Head and shoulders of somebody on the stairs, seen through a window.
+  function peek(p, x, y, T) {
+    const skin = SKINS[(p.look >> 1) % SKINS.length];
+    const neck = -PEOPLE[p.type].h * 0.68;
+    c.save();
+    c.translate(x, y - neck + 2);
+    pen.shape(p.type === 'police' ? '#2f63b8' : '#4d567a', () => c.roundRect(-15, neck - 1, 30, 40, [11, 11, 0, 0]));
+    head(p, null, mood(p), neck, skin, 0, T, null, false);
+    c.restore();
   }
 
   function torso(c, pen, p, body, neck, hip) {
@@ -401,8 +412,10 @@ export function createCast(c, pen, calm, sprites) {
 
   // Draws on the balcony at height y (up is negative), and returns where the hand is.
   function thrower(g, aim, dt, T, y, eye) {
-    const p = 1 - g.climb / RULES.climbTime;
-    const inside = g.climb > 0 ? (p < 0.35 ? easeInOut(p / 0.35) : p > 0.65 ? easeInOut((1 - p) / 0.35) : 1) : 0;
+    const kind = g.climb > 0 ? g.move.kind : '';
+    const p = kind ? 1 - g.climb / g.move.time : 1;
+    if ((kind === 'rope' || kind === 'ladder') && !calm.matches) return climber(g, kind, p, y, T);
+    const inside = kind ? (p < 0.35 ? easeInOut(p / 0.35) : p > 0.65 ? easeInOut((1 - p) / 0.35) : 1) : 0;
     if (inside >= 0.98) return;
     hero.thrown += dt;
     hero.power = follow(hero.power, aim ? 0.35 + aim.power * 0.65 : 0, 20, dt);
@@ -475,5 +488,56 @@ export function createCast(c, pen, calm, sprites) {
     c.restore();
   }
 
-  return { reset, person, onHit, onThrow, thrower, umbrella, forget: (id) => moods.delete(id) };
+  // Over the rail: down a rope or up a ladder, outside the building.
+  function climber(g, kind, p, y, T) {
+    const from = -WORLD.handY[g.move.from];
+    const top = Math.min(from, y);
+    const bottom = Math.max(from, y) + 46;
+    const x = 222;
+    if (kind === 'rope') {
+      const sway = Math.sin(T * 6) * 5 * (1 - p);
+      pen.line(INK, 7, () => {
+        c.moveTo(x + 10, top + 8);
+        c.quadraticCurveTo(x + 10 + sway, (top + bottom) / 2, x + 10 - sway, bottom - 12);
+      });
+      pen.line('#e3c08a', 3.4, () => {
+        c.moveTo(x + 10, top + 8);
+        c.quadraticCurveTo(x + 10 + sway, (top + bottom) / 2, x + 10 - sway, bottom - 12);
+      });
+    } else {
+      for (const [color, width] of [[INK, 8], ['#c48d52', 3.6]]) {
+        pen.line(color, width, () => {
+          for (const side of [-8, 20]) {
+            c.moveTo(x + side, top - 6);
+            c.lineTo(x + side, bottom);
+          }
+          for (let r = bottom - 14; r > top; r -= 20) {
+            c.moveTo(x - 8, r);
+            c.lineTo(x + 20, r);
+          }
+        });
+      }
+    }
+    const step = Math.sin(p * (kind === 'rope' ? 16 : 26));
+    c.save();
+    c.translate(x - 6, lerp(from, y, easeInOut(p)));
+    c.rotate(kind === 'rope' ? 0.07 * step : 0.04 * step);
+    pen.limb([-4, 42, 8, 54 + step * 7, 12, 68 + step * 7], '#4a78ad', 10);
+    pen.limb([4, 42, 14, 54 - step * 7, 16, 68 - step * 7], '#4a78ad', 10);
+    pen.limb([-8, -4, 4, -16, 14, -34 - step * 8], '#e3a97b', 9);
+    pen.shape('#fbfbf7', () => c.roundRect(-19, -14, 38, 60, [16, 16, 8, 8]));
+    pen.shape('#f1b98d', () => c.ellipse(0, -35, 22, 22.5, 0, 0, 7));
+    pen.shape('#3b2314', () => {
+      c.arc(-1, -39, 23, Math.PI * 0.9, Math.PI * 1.86);
+      c.quadraticCurveTo(5, -48, -23, -30);
+    }, 2.4);
+    eyes(8, -38, 1.6, kind === 'rope' ? 1.8 : -1.6, false, false, true);
+    c.fillStyle = '#3b2314';
+    pen.ellipse(8, -26, 7, 3.6);
+    pen.ellipse(17, -26, 5, 3.4);
+    pen.limb([8, -2, 18, -14, 16, -28 + step * 8], '#f1b98d', 10);
+    c.restore();
+  }
+
+  return { reset, person, peek, onHit, onThrow, thrower, umbrella, forget: (id) => moods.delete(id) };
 }
