@@ -11,10 +11,16 @@ export function random(seed) {
   };
 }
 
+// Passer-by number n is the same for everybody who plays this seed, whatever
+// they throw: two friends in a duel meet the same street.
+const passerBy = (g) => random(Math.imul(g.seed ^ g.passed++, 0x9e3779b1));
+
 export function createGame(seed = 1, world = 'street') {
   const g = {
     world: WORLDS[world] ? world : 'street',
-    rand: random(seed),
+    seed: seed >>> 0,
+    passed: 0, // passers-by so far
+    rand: random(seed), // whatever depends on the player: calls, officers
     time: 0,
     level: 1,
     rules: levelRules(1),
@@ -37,7 +43,7 @@ export function createGame(seed = 1, world = 'street') {
     nextId: 1,
     stats: { thrown: 0, hits: 0, blocked: 0, calls: 0, callsStopped: 0, police: 0, tricks: 0, escapes: 0, farthest: 0 },
   };
-  for (const [x, dir] of [[620, -1], [880, 1]]) addPerson(g, 'walker', x, dir);
+  for (const [x, dir] of [[620, -1], [880, 1]]) addPerson(g, 'walker', x, dir, passerBy(g));
   return g;
 }
 
@@ -127,20 +133,20 @@ function emit(g, type, data) {
   g.events.push({ type, ...data });
 }
 
-export function addPerson(g, type, x, dir) {
+export function addPerson(g, type, x, dir, rand = g.rand) {
   const def = PEOPLE[type];
   const p = {
     id: g.nextId++,
     type,
     x,
     dir,
-    speed: def.speed * g.rules.speed * (type === 'police' ? 1 : 0.8 + g.rand() * 0.4),
+    speed: def.speed * g.rules.speed * (type === 'police' ? 1 : 0.8 + rand() * 0.4),
     state: 'walk',
     timer: 0,
     hits: 0,
     umbrella: type === 'granny',
     splats: 0,
-    look: Math.floor(g.rand() * 1000),
+    look: Math.floor(rand() * 1000),
     walked: 0,
   };
   g.people.push(p);
@@ -198,12 +204,13 @@ function spawn(g, dt) {
   const right = viewWidth(g) + 60;
   g.spawnIn -= dt;
   if (g.spawnIn <= 0) {
-    g.spawnIn = r.spawnEvery * (0.6 + g.rand() * 0.8);
+    const rand = passerBy(g);
+    g.spawnIn = r.spawnEvery * (0.6 + rand() * 0.8);
     if (g.people.filter((p) => p.type !== 'police').length < RULES.maxPeople) {
-      const roll = g.rand();
+      const roll = rand();
       const type = roll < r.mix.granny ? 'granny' : roll < r.mix.granny + r.mix.suit ? 'suit' : 'walker';
-      const fromRight = g.rand() < 0.6;
-      addPerson(g, type, fromRight ? right : -60, fromRight ? -1 : 1);
+      const fromRight = rand() < 0.6;
+      addPerson(g, type, fromRight ? right : -60, fromRight ? -1 : 1, rand);
     }
   }
   g.quiet += dt;

@@ -96,6 +96,7 @@
 <link rel="modulepreload" href="src/cast.js">
 <link rel="modulepreload" href="src/compat.js">
 <link rel="modulepreload" href="src/config.js">
+<link rel="modulepreload" href="src/duel.js">
 <link rel="modulepreload" href="src/engine.js">
 <link rel="modulepreload" href="src/input.js">
 <link rel="modulepreload" href="src/main.js">
@@ -144,7 +145,8 @@
     </ul>
     </div>
     <div class="launch">
-      <fieldset>
+      <p id="dare" hidden><strong>חבר מאתגר אותך</strong><span id="dare-score"></span><small>אותו רחוב, אותם עוברים ושבים</small></p>
+      <fieldset id="worlds">
         <legend>איפה זורקים?</legend>
         <label><input type="radio" name="world" value="street" checked><span>הרחוב</span></label>
         <label><input type="radio" name="world" value="market"><span>השוק</span></label>
@@ -158,6 +160,7 @@
       <button type="button" data-toggle="sound"></button>
       <button type="button" data-toggle="easy"></button>
       <button type="button" data-toggle="stats"></button>
+      <button type="button" data-solo hidden>משחק רגיל</button>
       <a href="guide.html">איך משחקים</a>
       <a href="privacy.html">פרטיות</a>
     </div>
@@ -184,7 +187,8 @@
     </dl>
     <div class="actions">
       <button type="button" id="btn-again" class="primary">עוד סיבוב</button>
-      <button type="button" id="btn-share" aria-live="polite" hidden>שיתוף התוצאה</button>
+      <button type="button" id="btn-share" aria-live="polite" hidden>לשתף ולאתגר</button>
+      <button type="button" data-solo hidden>משחק רגיל</button>
     </div>
   </section>
 </main>

@@ -5,6 +5,7 @@ import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createAnalytics } from './analytics.js';
 import { audio } from './audio.js';
+import { readDuel, writeDuel, duelResult } from './duel.js';
 import { T } from './strings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,17 +16,21 @@ const EASY_PACE = 0.65; // accessible mode: the whole street is slower
 const saved = load();
 const canvas = $('street');
 const renderer = createRenderer(canvas);
-let game = createGame(Date.now(), saved.world);
+let duel = readDuel(location.hash); // a friend's challenge, when the link carries one
+const world = () => duel?.world ?? saved.world;
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+let game = createGame(newSeed(), world());
 let screen = 'start'; // start | play | pause | over
 let last = 0;
 let pending = 0;
 let toastT = 0;
-let cheered = false; // the record was already celebrated in this round
+let cheered = false; // passing the target was already celebrated in this round
 let freeze = 0; // a blink of stillness when an egg lands, so hits feel heavy
 let oldBest = 0; // the record when this round started
+let target = 0; // the score to pass: the friend's in a duel, else the record
 let beatT = 0; // seconds to the next heartbeat
 let closeSaid = false;
-const CLOSE = 0.8; // share of the record where the heartbeat starts
+const CLOSE = 0.8; // share of the target where the heartbeat starts
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const stats = createAnalytics({
@@ -78,7 +83,7 @@ function load() {
     stats: d.stats !== false,
   };
 }
-const bestKey = () => `best${saved.world === 'market' ? 'Market' : ''}${saved.easy ? 'Easy' : ''}`;
+const bestKey = () => `best${world() === 'market' ? 'Market' : ''}${saved.easy ? 'Easy' : ''}`;
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(saved));
@@ -112,9 +117,12 @@ async function fillPhone() {
 // Phones only: their own share sheet. Browsers without one get the text copied.
 const canShare = () => matchMedia('(pointer: coarse)').matches && !!(navigator.share || navigator.clipboard);
 async function share() {
-  const text = T.shareText(game.score, saved.world, game.rules.floor + 1);
-  const url = document.querySelector('link[rel=canonical]').href;
-  stats.event('egg_share', { world: saved.world });
+  const result = duel && duelResult(game.score, duel.score).kind;
+  const text = result ? T.duel.share[result](game.score, duel.score) : T.shareText(game.score, world(), game.rules.floor + 1);
+  // A lost duel passes on the score that still stands.
+  const dare = result === 'lost' ? duel : { world: world(), easy: saved.easy, seed: game.seed, score: game.score };
+  const url = document.querySelector('link[rel=canonical]').href + writeDuel(dare);
+  stats.event('egg_share', { world: world(), duel: !!duel });
   try {
     if (navigator.share) return await navigator.share({ text, url });
   } catch (e) {
@@ -131,17 +139,28 @@ async function share() {
 function newRound() {
   audio.unlock();
   fillPhone();
-  game = createGame(Date.now(), saved.world);
+  game = createGame(duel ? duel.seed : newSeed(), world());
   renderer.reset();
   pending = 0;
   freeze = 0;
   cheered = false;
   toastT = 0;
   oldBest = saved[bestKey()];
+  target = duel ? duel.score : oldBest;
   beatT = 0;
   closeSaid = false;
   show('play');
-  stats.event('egg_round_start', { world: saved.world, easy: saved.easy });
+  stats.event('egg_round_start', { world: world(), easy: saved.easy, duel: !!duel });
+}
+// Back to the usual game, on a new street each time.
+function leaveDuel() {
+  duel = null;
+  history.replaceState(null, '', location.pathname + location.search);
+  settings();
+  if (screen === 'over') return newRound();
+  game = createGame(newSeed(), world());
+  renderer.reset();
+  $('btn-play').focus({ preventScroll: true });
 }
 function pause() {
   input.cancel();
@@ -157,9 +176,10 @@ function finish() {
   const s = game.stats;
   const record = keepBest();
   const accuracy = s.thrown ? Math.round((100 * (s.hits + s.blocked)) / s.thrown) : 0;
-  $('over-title').textContent = T.caught[game.over.who];
+  const result = duel && duelResult(game.score, duel.score);
+  $('over-title').textContent = result ? T.duel.title[result.kind] : T.caught[game.over.who];
   $('over-score').textContent = game.score;
-  $('over-best').textContent = record ? T.record : oldBest ? T.missed(oldBest - game.score, oldBest) : '';
+  $('over-best').textContent = result ? `${T.duel.detail[result.kind](result.gap, duel.score)}${record ? `. ${T.record}` : ''}` : record ? T.record : oldBest ? T.missed(oldBest - game.score, oldBest) : '';
   $('over-accuracy').textContent = `${accuracy}%`;
   $('over-far').textContent = T.meters(Math.round(s.farthest / 20));
   $('over-calls').textContent = s.callsStopped;
@@ -178,17 +198,18 @@ function finish() {
     record,
     tricks: s.tricks,
     escapes: s.escapes,
-    world: saved.world,
+    world: world(),
     easy: saved.easy,
+    duel: result ? result.kind : 'none',
   });
 }
 
 // Saved the moment it is beaten, so leaving in the middle of a round keeps it.
 function keepBest() {
   const key = bestKey();
-  if (oldBest && !cheered && game.score > oldBest) {
+  if (target && !cheered && game.score > target) {
     cheered = true;
-    toast(T.record);
+    toast(duel ? T.duel.ahead : T.record);
     audio.play('record');
     renderer.celebrate();
   }
@@ -201,13 +222,13 @@ function keepBest() {
   return game.score > oldBest;
 }
 
-// The closer to the record, the faster the heart beats.
+// The closer to the target, the faster the heart beats.
 function heartbeat(dt) {
-  const near = oldBest ? game.score / oldBest : 0;
-  if (near < CLOSE || game.score > oldBest) return;
+  const near = target ? game.score / target : 0;
+  if (near < CLOSE || game.score > target) return;
   if (!closeSaid) {
     closeSaid = true;
-    toast(T.close);
+    toast(duel ? T.duel.close : T.close);
   }
   beatT -= dt;
   if (beatT > 0) return;
@@ -247,11 +268,11 @@ function put(id, text) {
 function hud() {
   put('score', game.score);
   put('floor', T.floor(game.rules.floor + 1, game.level));
-  // The race to the record, once there is one to beat.
-  const beaten = oldBest > 0 && game.score > oldBest;
-  $('race').hidden = !oldBest;
-  put('best', beaten ? T.record : T.toBest(oldBest - game.score));
-  $('race-bar').style.transform = `scaleX(${oldBest ? Math.min(1, game.score / oldBest) : 0})`;
+  // The race to the friend's score or to the record, once there is one to beat.
+  const beaten = target > 0 && game.score > target;
+  $('race').hidden = !target;
+  put('best', duel ? T.duel.toBeat(target - game.score) : beaten ? T.record : T.toBest(target - game.score));
+  $('race-bar').style.transform = `scaleX(${target ? Math.min(1, game.score / target) : 0})`;
   $('box').classList.toggle('gold', beaten);
   put('goal', T.goal(Math.max(1, game.rules.quota - game.levelHits)));
   $('progress').style.transform = `scaleX(${Math.min(1, game.levelHits / game.rules.quota)})`;
@@ -297,9 +318,16 @@ function toggle(name) {
 }
 function settings() {
   document.querySelector(`[name=world][value=${saved.world}]`).checked = true;
-  $('world-hint').hidden = saved.world !== 'market';
+  $('world-hint').hidden = world() !== 'market';
+  $('start').classList.toggle('dared', !!duel);
+  $('worlds').hidden = !!duel;
+  $('dare').hidden = !duel;
+  if (duel) $('btn-play').setAttribute('aria-describedby', 'dare');
+  else $('btn-play').removeAttribute('aria-describedby');
+  if (duel) $('dare-score').textContent = T.duel.dare(duel);
+  for (const b of document.querySelectorAll('[data-solo]')) b.hidden = !duel;
   const best = saved[bestKey()];
-  $('start-best').textContent = best ? T.best(best) : '';
+  $('start-best').textContent = best && !duel ? T.best(best) : '';
   $('easy-hint').hidden = !saved.easy;
   audio.setMuted(!saved.sound);
   for (const b of document.querySelectorAll('[data-toggle]')) b.textContent = T[b.dataset.toggle](saved[b.dataset.toggle]);
@@ -339,6 +367,8 @@ $('btn-play').addEventListener('click', newRound);
 $('btn-again').addEventListener('click', newRound);
 $('btn-share').addEventListener('click', share);
 $('btn-restart').addEventListener('click', newRound);
+for (const b of document.querySelectorAll('[data-solo]')) b.addEventListener('click', leaveDuel);
+addEventListener('hashchange', () => location.reload()); // another challenge opened in this tab
 $('btn-resume').addEventListener('click', resume);
 $('btn-pause').addEventListener('click', pause);
 $('btn-up').addEventListener('click', () => run('up'));
@@ -353,7 +383,7 @@ for (const r of document.querySelectorAll('[name=world]')) {
     saved.world = r.value;
     save();
     settings();
-    game = createGame(Date.now(), saved.world);
+    game = createGame(newSeed(), world());
     renderer.reset();
   });
 }
