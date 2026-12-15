@@ -109,6 +109,25 @@ async function fillPhone() {
   }
 }
 
+// Phones only: their own share sheet. Browsers without one get the text copied.
+const canShare = () => matchMedia('(pointer: coarse)').matches && !!(navigator.share || navigator.clipboard);
+async function share() {
+  const text = T.shareText(game.score, saved.world, game.rules.floor + 1);
+  const url = document.querySelector('link[rel=canonical]').href;
+  stats.event('egg_share', { world: saved.world });
+  try {
+    if (navigator.share) return await navigator.share({ text, url });
+  } catch (e) {
+    if (e.name === 'AbortError') return; // the player closed the sheet
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    $('btn-share').textContent = T.copied;
+  } catch {
+    $('btn-share').hidden = true; // neither way is allowed here
+  }
+}
+
 function newRound() {
   audio.unlock();
   fillPhone();
@@ -144,6 +163,8 @@ function finish() {
   $('over-accuracy').textContent = `${accuracy}%`;
   $('over-far').textContent = T.meters(Math.round(s.farthest / 20));
   $('over-calls').textContent = s.callsStopped;
+  $('btn-share').textContent = T.share;
+  $('btn-share').hidden = !game.score || !canShare();
   show('over');
   stats.event('egg_round_end', {
     score: game.score,
@@ -316,6 +337,7 @@ function frame(now) {
 for (let i = 0; i < RULES.eggs; i++) $('carton').append(document.createElement('i'));
 $('btn-play').addEventListener('click', newRound);
 $('btn-again').addEventListener('click', newRound);
+$('btn-share').addEventListener('click', share);
 $('btn-restart').addEventListener('click', newRound);
 $('btn-resume').addEventListener('click', resume);
 $('btn-pause').addEventListener('click', pause);
