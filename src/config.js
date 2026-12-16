@@ -9,8 +9,8 @@ export const APP = Object.freeze({
   umamiWebsiteId: '3a2d3c02-2d85-4d75-89ab-e1fde1dded01',
   umamiPath: '/egg-balcony',
   // "Neighbours", two players at once. false: only a first screen opened with
-  // ?together shows the invitation button. The room server: server/room.js.
-  together: false,
+  // The invitation button; false hides it if the room server (server/room.js) ever has trouble.
+  together: true,
   rooms: 'wss://rooms.egg-balcony.workers.dev',
 });
 

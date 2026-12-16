@@ -399,7 +399,7 @@ new ResizeObserver(() => renderer.resize()).observe(canvas);
 
 keepOffline(() => screen === 'start');
 // Playing together needs a connection; everything else here does not.
-const offerTogether = () => ($('btn-together').hidden = !navigator.onLine || !(APP.together || new URLSearchParams(location.search).has('together')));
+const offerTogether = () => ($('btn-together').hidden = !navigator.onLine || !APP.together);
 offerTogether();
 for (const e of ['online', 'offline']) addEventListener(e, offerTogether);
 installButton($('btn-install'), (how) => {

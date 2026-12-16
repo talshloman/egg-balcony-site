@@ -2,13 +2,13 @@
 // tools/build-web.mjs fills in the list: every file with its SHA-256.
 // A version is stored complete or not at all, so old and new files never mix.
 const FILES = {
- "version": "ab67f4b03bdf",
+ "version": "0369549bceb4",
  "list": {
-  "index.html": "sha256-5su6yPF32TQUX/RytgH31NVfpBS3YdOtm/L3hb1tU9s=",
-  "guide.html": "sha256-2leJ6Pav2kxhtbovKIiJ41ymKGeu8ajocstIOiRifpQ=",
-  "en.html": "sha256-axeab/gaiVw7C1uNw6IysN8wUJmeB2dEd+TtXr/yFRI=",
+  "index.html": "sha256-diLa3uaPIAfZW9aY758dlDFvOOp9qTbG7/vNF+GT93A=",
+  "guide.html": "sha256-0VFdlgERu9gtgnkBnWKNrIyBfu/kY7g7b9QfCHIsN84=",
+  "en.html": "sha256-R5kS+/dYp2h7xQsOVGEqUv/HYDyagCuSwOAssO4uJ/k=",
   "privacy.html": "sha256-jIUHWrxJ2itKMxht1ndrNFn5n4xc6D8svWunHjdoSTw=",
-  "styles.css": "sha256-+y9g+HkoSM104zOhU2kFgxSA6gdODHD8qZph6uX2rWc=",
+  "styles.css": "sha256-DCtMU6IDfgyQHJlIBbqZVY7+9gCVhEoKwMopuqAPZVM=",
   "guide.css": "sha256-TWW0WvHc+nyc8NJ2X5wZ2tATrOaFAZHCV07z09ArCSY=",
   "site.webmanifest": "sha256-BYDkbpuTejPMrdS7XAtGP3KvEPrpBIjopPRaTJdEqeU=",
   "icon.svg": "sha256-XB/2dsUR5q5JlEG07mcZaMfosficMwa4o0d8lAI5ad0=",
@@ -23,7 +23,7 @@ const FILES = {
   "src/audio.js": "sha256-sLmT2yZVH7wIKrNBP+xKyRzDk9xxYCvQlfa+kjh8bfM=",
   "src/cast.js": "sha256-/HugjJ6v81SCbiUD/5CiDOH09fF1B1fzhslR8Jt0JlQ=",
   "src/compat.js": "sha256-8B4chuBcOAwq4KhPt3g+WmZLHH+iIcDoddzF+stwJqw=",
-  "src/config.js": "sha256-2WFHNP+yWEPSuhqBvrs4NnLnpcFZrDSQhUVEw+8tV18=",
+  "src/config.js": "sha256-y16AO/0rhmpewzv83WJrBcuIGMAIat2GhyQEh3EHD8o=",
   "src/duel.js": "sha256-cX85y7MFBJ49nNAgLnSEj5n0yC2Px+QEOuYE20G7dBc=",
   "src/engine.js": "sha256-UKoys0Xw8DgakpDk1SP5/qnD28Y9wLYK3WTEBdQq8I0=",
   "src/flyers.js": "sha256-tP46gJ8nuEGuf9tkzNrJLOJjLlSq6oL7YIt8VIsIGSo=",
@@ -31,7 +31,7 @@ const FILES = {
   "src/fullscreen.js": "sha256-aKxpB8nbwB8Ro11fCaLXioNOIrtlMgw/Dxw26CljNpM=",
   "src/input.js": "sha256-TvEoOMVv+1yzSOc61l1ReDRe5gs3/ggkIkYltBP5X6U=",
   "src/install.js": "sha256-QzreazjNlMdPqnpGiiCjDhNB7mH7zilmEfo+vlXH/Z0=",
-  "src/main.js": "sha256-ziEu0ZdqL4WtG8Ldo9PpOBS8kDnxGevA70SuYPI4re0=",
+  "src/main.js": "sha256-zDkiWFY9x/oQdUgJIQrzX6rZlVIXfLpwMLpxWCC96fk=",
   "src/pen.js": "sha256-g/7iNEdulUUNG8+ckSKbLJcNBgLYcqU/5EsqxGBAkXo=",
   "src/render.js": "sha256-9lcc61yAXldvNNNsNuHhFJb7J3cKDMjsbFChsIluhLg=",
   "src/scenery.js": "sha256-DNuDSItDHiC2NUSZadsfov4RW12hlYzpO4NofMam8MY=",
