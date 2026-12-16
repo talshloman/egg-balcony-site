@@ -3,11 +3,11 @@ import { APP, RULES } from './src/config.js';
 import { createInput } from './src/input.js';
 import { audio } from './src/audio.js';
 import { fillPhone } from './src/fullscreen.js';
-import { createTogether, createBot, NEIGHBOUR, RIVAL, VERSUS, step, coast, throwEgg, reload, canThrow, pack, unpack, spend, HAND_Y, handX } from './rules.js';
+import { createTogether, createBot, NEIGHBOUR, RIVAL, VERSUS, step, coast, throwEgg, reload, canThrow, pack, unpack, spend, dodge, incoming, handYOf, handX } from './rules.js';
 import { throwSpeed } from './src/engine.js';
 import { createRenderer, mirror, mirrorEvent } from './render.js';
 import { connect, newCode, CODE } from './net.js';
-import { snapshotOk, throwOk, timeOk } from './trust.js';
+import { snapshotOk, throwOk, floorOk, timeOk } from './trust.js';
 
 const $ = (id) => document.getElementById(id);
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -52,7 +52,7 @@ function begin(seed) {
   audio.unlock();
   g = createTogether(seed, versus);
   g.sent = 0;
-  [pending, sendIn, outbox, ack, toastT] = [0, 0, [], 0, 0];
+  [pending, sendIn, outbox, ack, toastT, held] = [0, 0, [], 0, 0, null];
   renderer.reset();
   if (mode === 'bot') bot = createBot(1, { ...(versus ? RIVAL : NEIGHBOUR), seed });
   show('play');
@@ -117,6 +117,10 @@ function message(m) {
       ack = Math.max(ack, m.n);
       throwEgg(g, 1, m.angle, Math.min(1, Math.max(0, m.power)), m.n, Math.min(0.3, trip));
     }
+    if (m.k === 'floor' && floorOk(m)) {
+      ack = Math.max(ack, m.n);
+      dodge(g, 1, m.floor, Math.min(0.3, trip));
+    }
     if (m.k === 'reload') reload(g, 1);
     return;
   }
@@ -129,29 +133,55 @@ function message(m) {
   const was = g.over;
   if (was && !m.over) begin(1);
   unpack(g, m);
-  for (const e of m.events) if (!(e.type === 'throw' && e.seat === 1)) handle(mirrorEvent(e));
+  for (const e of m.events) if (!(['throw', 'dodge'].includes(e.type) && e.seat === 1)) handle(mirrorEvent(e));
 }
 
 // ---------- playing ----------
 const input = createInput(canvas, {
   active: () => screen === 'play',
-  onThrow(aim) {
-    if (seat === 0) return throwEgg(g, 0, aim.angle, aim.power);
-    if (!canThrow(g.players[1])) return;
-    // Ours flies at once; seat 0 decides what it hits.
-    const v = throwSpeed(aim.power);
-    const n = ++g.sent;
-    g.eggs.push({ owner: 1, n, x: handX(1), y: HAND_Y, vx: -Math.cos(aim.angle) * v, vy: Math.sin(aim.angle) * v, age: 0 });
-    const me = g.players[1];
-    spend(me);
-    if (!me.eggsLeft) me.reload = RULES.reloadTime;
-    line.send({ k: 'throw', angle: aim.angle, power: aim.power, n });
-    handle({ type: 'throw', seat: 0 });
-  },
+  onThrow: toss,
   onTap() {},
   onKey(code) {
     if (code === 'KeyR') openCarton();
+    if (code === 'KeyW') jump(1);
+    if (code === 'KeyS') jump(0);
   },
+});
+let held = null; // let go in the middle of a jump: thrown on landing
+function toss(aim) {
+  if (g.players[seat].move > 0) {
+    held = aim;
+    return;
+  }
+  if (seat === 0) return throwEgg(g, 0, aim.angle, aim.power);
+  if (!canThrow(g.players[1])) return;
+  // Ours flies at once; seat 0 decides what it hits.
+  const v = throwSpeed(aim.power);
+  const n = ++g.sent;
+  g.eggs.push({ owner: 1, n, x: handX(1), y: handYOf(g.players[1]), vx: -Math.cos(aim.angle) * v, vy: Math.sin(aim.angle) * v, age: 0 });
+  const me = g.players[1];
+  spend(me);
+  if (!me.eggsLeft) me.reload = RULES.reloadTime;
+  line.send({ k: 'throw', angle: aim.angle, power: aim.power, n });
+  handle({ type: 'throw', seat: 0 });
+}
+// To the other balcony, up (1) or down (0).
+function jump(floor) {
+  if (screen !== 'play' || !dodge(g, seat, floor)) return;
+  if (seat === 0) return; // the event tells everybody
+  g.events.length = 0; // ours shows at once; seat 0 hears about it
+  line.send({ k: 'floor', floor, n: ++g.sent });
+  handle({ type: 'dodge', seat: 0 });
+}
+const other = () => 1 - g.players[seat].floor;
+// On touch, not on release: there is no time to lose.
+$('btn-dodge').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  jump(other());
+});
+$('btn-dodge').addEventListener('click', (e) => {
+  if (e.detail === 0) jump(other()); // by keyboard
+  canvas.focus({ preventScroll: true });
 });
 function openCarton() {
   if (screen !== 'play') return;
@@ -163,7 +193,7 @@ function openCarton() {
 // e is from my side: seat 0 is me, seat 1 is the neighbour
 function handle(e) {
   renderer.onEvent(e, view());
-  const sound = { save: 'record', wall: 'miss', caught: 'over', back: 'escape', flight: e.kind }[e.type] ?? e.type;
+  const sound = { save: 'record', wall: 'miss', caught: 'over', back: 'escape', dodge: 'escape', face: 'hit', hurry: 'record', flight: e.kind }[e.type] ?? e.type;
   if (e.type !== 'over') audio.play(sound);
   if (e.type === 'hit' && e.combo) audio.play('trick');
   if (g.vs) return handleVersus(e);
@@ -216,6 +246,9 @@ function hud(me) {
     put('goal', `נשארו ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
     $('progress').style.transform = `scaleX(${left / VERSUS.time})`;
     $('box').classList.toggle('gold', mine > theirs);
+    put('btn-dodge', me.floor ? '▼ למטה' : '▲ למעלה');
+    $('btn-dodge').disabled = me.out > 0;
+    $('btn-dodge').classList.toggle('now', !!incoming(view(), 0) && !(me.move > 0));
     return carton(me);
   }
   $('box').classList.remove('gold');
@@ -237,6 +270,10 @@ function carton(me) {
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
   last = now;
+  if (held && !(g.players[seat].move > 0)) {
+    if (screen === 'play') toss(held);
+    held = null;
+  }
   if (screen === 'play' && !document.hidden) {
     if (seat) coast(g, dt);
     else {
@@ -263,6 +300,7 @@ function frame(now) {
   $('toast').classList.toggle('on', toastT > 0 && screen === 'play');
   const v = view();
   const me = v.players[0];
+  $('btn-dodge').hidden = !v.vs || screen !== 'play';
   renderer.draw(v, screen === 'play' ? dt : 0, screen === 'play' && !me.out ? input.aim() : null);
   if (screen !== 'start') hud(me);
   requestAnimationFrame(frame);

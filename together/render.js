@@ -6,7 +6,7 @@ import { INK, YOLK, WHITE, clamp, easeOut, createPen, createSprites } from './sr
 import { createScenery } from './src/scenery.js';
 import { createCast } from './src/cast.js';
 import { createFlyers } from './src/flyers.js';
-import { W, HAND_Y, WALL } from './rules.js';
+import { W, HAND_Y, WALL, VERSUS, handYOf } from './rules.js';
 
 const GROUND = 74;
 const HEAD = 84;
@@ -111,14 +111,14 @@ export function createRenderer(canvas) {
       if (!calm.matches) shake = e.last || e.combo ? 9 : 4;
     }
     if (e.type === 'block') burst(e.x, e.y, 6);
-    flyers.onEvent(e, [WORLD.handX, W - WORLD.handX].map((x) => ({ x, y: HAND_Y })), W);
+    flyers.onEvent(e, [WORLD.handX, W - WORLD.handX].map((x, i) => ({ x, y: handYOf(g.players[i]) })), W);
     if (e.type === 'pop') {
       burst(e.x, e.y, 9);
       ring(e.x, e.y);
       text(e.x, Math.min(e.y, 330) + 30, `+${e.points}`, YOLK, 32);
       if (!calm.matches) shake = e.kind === 'bird' ? 3 : 8;
     }
-    if (e.type === 'gift') for (const [seat, x] of [WORLD.handX, W - WORLD.handX].entries()) if (!g.vs || seat === e.seat) text(x, HAND_Y + 20, 'ביצים חופשי!', '#7ee0a1', 34);
+    if (e.type === 'gift') for (const [seat, x] of [WORLD.handX, W - WORLD.handX].entries()) if (!g.vs || seat === e.seat) text(x, handYOf(g.players[seat]) + 20, 'ביצים חופשי!', '#7ee0a1', 34);
     if (e.type === 'face') {
       burst(e.x, e.y, 16);
       if (e.points) {
@@ -185,7 +185,7 @@ export function createRenderer(canvas) {
     const order = people.filter((p) => p.state !== 'inside').sort((a, b) => (a.look % 4) - (b.look % 4) || a.id - b.id);
     for (const p of order) cast.person(p, g, dt, T, eye);
     flyers.draw(g.air, T, dt);
-    if (aim) preview(aim);
+    if (aim && !(g.players[0].move > 0)) preview(aim, handYOf(g.players[0]));
     for (const e of g.eggs) egg(e);
     for (const p of order) bubble(p, g);
     for (const seat of [0, 1]) alarm(g, people, seat);
@@ -198,11 +198,13 @@ export function createRenderer(canvas) {
     const me = g.players[seat];
     const climbers = people.filter((p) => p.state === 'inside' && p.target === seat);
     if (climbers.length) scenery.openDoor();
-    for (const p of climbers) scenery.stairwell({ ...p, x: 0, goal: 1, timer: (p.timer / g.rules.climb) * RULES.stairs[1] }, T, cast.peek);
+    for (const p of climbers) scenery.stairwell({ ...p, x: 0, goal: me.floor, timer: (p.timer / g.rules.climb) * RULES.stairs[me.floor] }, T, cast.peek);
     if (me.out > 0) return;
-    body.thrower({ climb: 0, reload: me.reload, eggsLeft: me.eggsLeft }, aim, dt, T, -HAND_Y, eye);
-    if (me.hurt > 0) yolkOn(212, -HAND_Y - 30);
-    scenery.rail(196, 238, -HAND_Y + 46);
+    const y = -WORLD.handY[me.floor];
+    const move = { kind: me.floor ? 'ladder' : 'rope', time: VERSUS.dodge, from: 1 - me.floor };
+    body.thrower({ climb: me.move, move, reload: me.reload, eggsLeft: me.eggsLeft }, me.move > 0 ? null : aim, dt, T, y, eye);
+    if (me.hurt > 0) yolkOn(212, -handYOf(me) - 30);
+    scenery.rail(196, 238, y + 46);
   }
 
   // An egg right in the face.
@@ -219,7 +221,7 @@ export function createRenderer(canvas) {
     const hop = calm.matches ? 0 : Math.abs(Math.sin(T * 8)) * 8;
     const me = g.players[seat];
     const at = seat ? W - 212 : 212;
-    if (me.out > 0) return pen.label(String(Math.ceil(me.out)), at, -HAND_Y + 14, 54, '#fff');
+    if (me.out > 0) return pen.label(String(Math.ceil(me.out)), at, -WORLD.handY[me.floor] + 14, 54, '#fff');
     const climber = people.find((p) => p.state === 'inside' && p.target === seat);
     if (!climber) return;
     const rows = [-92, -WORLD.handY[0] - 28, -HAND_Y - 28];
@@ -275,11 +277,11 @@ export function createRenderer(canvas) {
     pen.egg(e.x, -e.y, Math.atan2(-e.vy, e.vx), 1 + Math.min(0.28, speed / 4200));
   }
 
-  function preview(aim) {
+  function preview(aim, from) {
     const v = throwSpeed(aim.power);
     for (let i = 1; i <= 11; i++) {
       const t = (i - 1 + ((T * 2.2) % 1)) * 0.06 + 0.02;
-      const y = HAND_Y + Math.sin(aim.angle) * v * t - (WORLD.gravity * t * t) / 2;
+      const y = from + Math.sin(aim.angle) * v * t - (WORLD.gravity * t * t) / 2;
       if (y < 0) break;
       c.globalAlpha = clamp((0.7 - t) * 5);
       pen.shape('#fff', () => c.arc(WORLD.handX + Math.cos(aim.angle) * v * t, -y, Math.max(2.6, 7 - t * 6), 0, 7), 1.8);

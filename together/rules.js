@@ -20,6 +20,7 @@ export const VERSUS = Object.freeze({
   hurt: 1.2, // seconds of wiping it off
   safe: 8, // and then nobody can throw at them again for a while
   hurry: 10, // the last seconds
+  dodge: 0.45, // seconds between the two balconies a player can jump between
 });
 
 export const handX = (seat) => (seat ? W - WORLD.handX : WORLD.handX);
@@ -43,7 +44,7 @@ export function createTogether(seed, vs = false) {
     vs, hurried: false,
     rand: random(seed), time: 0, level: 1, rules: rulesFor(1), score: 0, levelHits: 0,
     people: [], air: [], airIn: 0, airFirst: null, eggs: [], events: [], policeIn: [], spawnIn: 0.5, patrolIn: 9, nextFor: random(seed ^ 5)() < 0.5 ? 0 : 1, nextId: 1, over: false,
-    players: [0, 1].map(() => ({ eggsLeft: RULES.eggs, reload: 0, gap: 0, out: 0, free: 0, hits: 0, saves: 0, caught: 0, points: 0, faces: 0, hurt: 0, safe: 0 })),
+    players: [0, 1].map(() => ({ eggsLeft: RULES.eggs, reload: 0, gap: 0, out: 0, free: 0, hits: 0, saves: 0, caught: 0, points: 0, faces: 0, hurt: 0, safe: 0, floor: 1, move: 0 })),
     combos: 0,
   };
   add(g, 'walker', 560, -1);
@@ -62,18 +63,46 @@ function add(g, type, x, dir, target = -1) {
   return p;
 }
 
+// Where the throwing hand is now. Rivals move between two floors; friends stay put.
+export function handYOf(me) {
+  const to = WORLD.handY[me.floor];
+  const k = me.move / VERSUS.dodge;
+  return k > 0 ? to + (WORLD.handY[1 - me.floor] - to) * k * k * (3 - 2 * k) : to;
+}
+// Jump to the other balcony, away from an egg. Costs no points, only the time without throwing.
+// late: seconds the message spent on the network
+export function dodge(g, seat, floor = 1 - g.players[seat].floor, late = 0) {
+  const me = g.players[seat];
+  if (!g.vs || g.over || me.out > 0 || me.floor === floor || me.move > (late ? 0.2 : 0)) return false;
+  Object.assign(me, { floor, move: Math.max(0, VERSUS.dodge - late) });
+  emit(g, 'dodge', { seat });
+  return true;
+}
+// An egg about to hit this player, if nobody moves.
+export function incoming(g, seat) {
+  const me = g.players[seat];
+  if (!g.vs || me.out > 0 || me.safe > 0) return null;
+  const side = seat ? 28 : -28;
+  return g.eggs.find((e) => {
+    const t = e.owner === seat ? -1 : (handX(seat) + side - e.x) / e.vx;
+    if (t <= 0 || t > 1.6) return false;
+    return Math.abs(e.y + e.vy * t - (WORLD.gravity * t * t) / 2 - (WORLD.handY[me.floor] + 12)) < 66;
+  }) ?? null;
+}
+
 export const isThreat = (p) => p.target >= 0 && ['walk', 'slip', 'angry'].includes(p.state);
 export const intruder = (g, seat) => g.people.find((p) => p.state === 'inside' && p.target === seat) ?? null;
 // How high on the stairs somebody is, behind the lit windows.
 export const climbed = (g, p) => 95 + (HAND_Y - 65) * Math.min(1, Math.max(0, 1 - p.timer / g.rules.climb));
-export const canThrow = (me) => !(me.out > 0 || me.hurt > 0 || me.reload > 0 || me.gap > 0 || me.eggsLeft <= 0);
+export const canThrow = (me) => !(me.out > 0 || me.hurt > 0 || me.move > 0 || me.reload > 0 || me.gap > 0 || me.eggsLeft <= 0);
 
 // late: seconds this throw spent on the network; the egg has already flown that long
 export function throwEgg(g, seat, angle, power, n = 0, late = 0) {
   const me = g.players[seat];
+  if (n && me.move < 0.2) me.move = 0; // on the other device this player has already landed
   if (g.over || !canThrow(me)) return false;
   const v = throwSpeed(power);
-  const e = { owner: seat, n, x: handX(seat), y: HAND_Y, vx: Math.cos(angle) * v * away(seat), vy: Math.sin(angle) * v, age: 0 };
+  const e = { owner: seat, n, x: handX(seat), y: handYOf(me), vx: Math.cos(angle) * v * away(seat), vy: Math.sin(angle) * v, age: 0 };
   g.eggs.push(e);
   spend(me);
   emit(g, 'throw', { seat });
@@ -124,6 +153,7 @@ function tickPlayer(g, seat, me, dt) {
   me.free = Math.max(0, me.free - dt);
   me.hurt = Math.max(0, me.hurt - dt);
   me.safe = Math.max(0, me.safe - dt);
+  me.move = Math.max(0, me.move - dt);
   if (me.reload > 0) {
     me.reload = Math.max(0, me.reload - dt);
     if (!me.reload) me.eggsLeft = RULES.eggs;
@@ -248,7 +278,7 @@ function moveEgg(g, e, dt) {
 }
 
 // The other player, standing on the balcony.
-const hitsPlayer = (g, e, seat) => Math.abs(e.x - handX(seat) - (seat ? 28 : -28)) < 32 && e.y > HAND_Y - 42 && e.y < HAND_Y + 66 && !(g.players[seat].out > 0);
+const hitsPlayer = (g, e, seat) => Math.abs(e.x - handX(seat) - (seat ? 28 : -28)) < 32 && e.y > handYOf(g.players[seat]) - 42 && e.y < handYOf(g.players[seat]) + 66 && !(g.players[seat].out > 0);
 function hitPlayer(g, e, seat) {
   e.gone = true;
   const them = g.players[seat];
@@ -423,7 +453,7 @@ export function pack(g, events, ack) {
     people: g.people.map((p) => FIELDS.map((f) => round(p[f]))),
     air: g.air.map((a) => FLYING.map((f) => round(a[f]))),
     eggs: g.eggs.map((e) => [e.owner, e.n, e.x, e.y, e.vx, e.vy, e.age].map(round)),
-    players: g.players.map((p) => ({ ...p, reload: round(p.reload), out: round(p.out), gap: round(p.gap), free: round(p.free), hurt: round(p.hurt), safe: round(p.safe) })),
+    players: g.players.map((p) => ({ ...p, reload: round(p.reload), out: round(p.out), gap: round(p.gap), free: round(p.free), hurt: round(p.hurt), safe: round(p.safe), move: round(p.move) })),
   };
 }
 
@@ -444,8 +474,10 @@ export function unpack(g, s) {
   Object.assign(g, { time: s.t, score: s.score, level: s.level, levelHits: s.levelHits, over: s.over, combos: s.combos });
   const kept = g.players[1];
   g.players = s.players;
+  const mineNow = g.players[1];
+  if (mineNow.floor === kept.floor) mineNow.move = Math.min(mineNow.move, kept.move); // never back on the rope
   // Throws still on their way to seat 0 are already gone from this carton.
-  if (g.sent > s.ack && kept.out <= 0 && !s.players[1].out) g.players[1] = { ...s.players[1], eggsLeft: kept.eggsLeft, reload: kept.reload, gap: kept.gap };
+  if (g.sent > s.ack && kept.out <= 0 && !s.players[1].out) g.players[1] = { ...s.players[1], eggsLeft: kept.eggsLeft, reload: kept.reload, gap: kept.gap, floor: kept.floor, move: kept.move };
 }
 
 // Between snapshots seat 1 only lets things move on. It never decides a hit.
@@ -473,6 +505,7 @@ export function coast(g, dt) {
     me.free = Math.max(0, me.free - dt);
     me.hurt = Math.max(0, me.hurt - dt);
     me.safe = Math.max(0, me.safe - dt);
+  me.move = Math.max(0, me.move - dt);
     if (me.reload > 0) {
       me.reload = Math.max(0, me.reload - dt);
       if (!me.reload) me.eggsLeft = RULES.eggs;
@@ -486,20 +519,30 @@ export function coast(g, dt) {
 // Human on purpose: needs a moment to notice trouble, starts off target and
 // corrects from throw to throw. Someone who never misses leaves nothing to fear.
 export const NEIGHBOUR = { error: 0.085, pace: 1.2, notice: 0.7, crowd: 2 }; // crowd: how much worse the aim is on moving people
-export const RIVAL = { error: 0.083, pace: 1.12, crowd: 1.6 };
-export function createBot(seat, { error = 0.05, pace = 1, notice = 0, crowd = 1, seed = 1, saves = true } = {}) {
+export const RIVAL = { error: 0.083, pace: 1.12, crowd: 1.6, jumpy: 0.5 }; // jumpy: how often it jumps away from an egg
+export function createBot(seat, { error = 0.05, pace = 1, notice = 0, crowd = 1, seed = 1, saves = true, jumpy = 0 } = {}) {
   const rand = random(seed);
   let wait = 1;
+  let seen = null; // the last egg thrown at me
+  let jumpIn = 0;
   let alarm = { id: 0, at: 0, off: 0 }; // the intruder being dealt with: noticed when, and how far off the aim still is
+  let mine = { floor: 1, move: 0 };
   const solve = (x, y) => {
     for (let power = 0.35; power <= 1; power += 0.05) {
-      const angle = angleTo(Math.max(6, Math.abs(x - handX(seat))), y - HAND_Y, power);
+      const angle = angleTo(Math.max(6, Math.abs(x - handX(seat))), y - handYOf(mine), power);
       if (angle !== null) return { angle, power };
     }
     return null;
   };
   return function play(g, dt) {
     wait -= dt;
+    mine = g.players[seat];
+    const egg = jumpy ? incoming(g, seat) : null;
+    if (egg && egg !== seen) {
+      seen = egg;
+      if (rand() < jumpy) jumpIn = 0.25 + rand() * 0.35;
+    }
+    if (jumpIn > 0 && (jumpIn -= dt) <= 0) dodge(g, seat);
     const trouble = saves && !g.vs && intruder(g, 1 - seat);
     if (trouble && trouble.id !== alarm.id) {
       alarm = { id: trouble.id, at: g.time + notice * (0.5 + rand()), off: (rand() < 0.5 ? -1 : 1) * error * (0.5 + rand()) };
@@ -522,7 +565,7 @@ export function createBot(seat, { error = 0.05, pace = 1, notice = 0, crowd = 1,
       aim.angle += alarm.off;
       alarm.off *= 0.4;
     }
-    else if (g.vs && !(g.players[1 - seat].safe > 0) && !(g.players[1 - seat].out > 0) && rand() < 0.2) aim = solve(handX(1 - seat), HAND_Y + 20);
+    else if (g.vs && !(g.players[1 - seat].safe > 0) && !(g.players[1 - seat].out > 0) && rand() < 0.2) aim = solve(handX(1 - seat), WORLD.handY[g.players[1 - seat].floor] + 20);
     else if (drone && (drone.target === seat || rand() < 0.5)) aim = solve(drone.x, airY(drone));
     else {
       sloppy = crowd;
