@@ -11,6 +11,16 @@ const REACH = 70; // how close to the climber's height an egg on the wall must l
 export const AWAY = 8; // seconds a caught player is out
 const COMBO = 1.6; // seconds between two neighbours' hits on one person
 const SAVE_POINTS = 100;
+// One against the other: whoever has more points when the time is up.
+export const VERSUS = Object.freeze({
+  time: 120,
+  level: 25, // seconds between one level and the next
+  away: 5, // a caught player is out for less: every second counts
+  face: 50, // points for an egg on the other player
+  hurt: 1.2, // seconds of wiping it off
+  safe: 8, // and then nobody can throw at them again for a while
+  hurry: 10, // the last seconds
+});
 
 export const handX = (seat) => (seat ? W - WORLD.handX : WORLD.handX);
 const doorX = (seat) => (seat ? W - WORLD.doorX : WORLD.doorX);
@@ -28,11 +38,12 @@ function rulesFor(level) {
   };
 }
 
-export function createTogether(seed) {
+export function createTogether(seed, vs = false) {
   const g = {
+    vs, hurried: false,
     rand: random(seed), time: 0, level: 1, rules: rulesFor(1), score: 0, levelHits: 0,
     people: [], air: [], airIn: 0, airFirst: null, eggs: [], events: [], policeIn: [], spawnIn: 0.5, patrolIn: 9, nextFor: random(seed ^ 5)() < 0.5 ? 0 : 1, nextId: 1, over: false,
-    players: [0, 1].map(() => ({ eggsLeft: RULES.eggs, reload: 0, gap: 0, out: 0, free: 0, hits: 0, saves: 0, caught: 0 })),
+    players: [0, 1].map(() => ({ eggsLeft: RULES.eggs, reload: 0, gap: 0, out: 0, free: 0, hits: 0, saves: 0, caught: 0, points: 0, faces: 0, hurt: 0, safe: 0 })),
     combos: 0,
   };
   add(g, 'walker', 560, -1);
@@ -55,7 +66,7 @@ export const isThreat = (p) => p.target >= 0 && ['walk', 'slip', 'angry'].includ
 export const intruder = (g, seat) => g.people.find((p) => p.state === 'inside' && p.target === seat) ?? null;
 // How high on the stairs somebody is, behind the lit windows.
 export const climbed = (g, p) => 95 + (HAND_Y - 65) * Math.min(1, Math.max(0, 1 - p.timer / g.rules.climb));
-export const canThrow = (me) => !(me.out > 0 || me.reload > 0 || me.gap > 0 || me.eggsLeft <= 0);
+export const canThrow = (me) => !(me.out > 0 || me.hurt > 0 || me.reload > 0 || me.gap > 0 || me.eggsLeft <= 0);
 
 // late: seconds this throw spent on the network; the egg has already flown that long
 export function throwEgg(g, seat, angle, power, n = 0, late = 0) {
@@ -94,11 +105,25 @@ export function step(g, dt) {
   for (const p of g.people) movePerson(g, p, dt);
   flights(g, dt);
   g.people = g.people.filter((p) => p.x > -140 && p.x < W + 140);
+  if (g.vs) clock(g);
+}
+
+function clock(g) {
+  if (!g.hurried && g.time >= VERSUS.time - VERSUS.hurry) {
+    g.hurried = true;
+    emit(g, 'hurry', {});
+  }
+  if (g.time >= VERSUS.time) {
+    g.over = true;
+    emit(g, 'over', {});
+  } else if (g.time >= VERSUS.level * g.level) levelUp(g);
 }
 
 function tickPlayer(g, seat, me, dt) {
   me.gap = Math.max(0, me.gap - dt);
   me.free = Math.max(0, me.free - dt);
+  me.hurt = Math.max(0, me.hurt - dt);
+  me.safe = Math.max(0, me.safe - dt);
   if (me.reload > 0) {
     me.reload = Math.max(0, me.reload - dt);
     if (!me.reload) me.eggsLeft = RULES.eggs;
@@ -173,7 +198,8 @@ function flights(g, dt) {
   for (const a of g.air) {
     glide(a, dt);
     if (!tickDrone(a, a.target ? a.x >= W - WORLD.droneX : a.x <= WORLD.droneX)) continue;
-    for (let i = 0; i <= air.officers; i++) sendPolice(g, a.target, 0.4 + i * 1.3); // one more than alone: there is a neighbour to help
+    const officers = air.officers + (g.vs ? 0 : 1); // one more than alone: there is a neighbour to help
+    for (let i = 0; i < officers; i++) sendPolice(g, a.target, 0.4 + i * 1.3);
     emit(g, 'filmed', { seat: a.target });
   }
   g.air = g.air.filter((a) => a.x > -320 && a.x < W + 320 && a.y < 760);
@@ -186,8 +212,8 @@ function hitAir(g, a, e) {
   popped(a);
   if (a.type === 'drone') g.air = g.air.filter((o) => o !== a);
   if (a.type === 'plane') {
-    for (const me of g.players) if (!(me.out > 0)) giveEggs(me);
-    emit(g, 'gift', {});
+    for (const [seat, me] of g.players.entries()) if (!(me.out > 0) && (!g.vs || seat === e.owner)) giveEggs(me);
+    emit(g, 'gift', { seat: e.owner });
   }
   win(g, e.owner, points);
 }
@@ -206,6 +232,7 @@ function moveEgg(g, e, dt) {
     e.x += e.vx * h;
     e.y += e.vy * h;
     e.vy -= WORLD.gravity * h;
+    if (g.vs && hitsPlayer(g, e, other)) return hitPlayer(g, e, other);
     const wall = other ? e.x >= W - WALL : e.x <= WALL;
     if (wall && e.y > 110 && e.y < 640) return hitWall(g, e, other); // lower than that is the pavement in front
     const a = g.air.find((o) => touchesAir(e, o));
@@ -220,12 +247,26 @@ function moveEgg(g, e, dt) {
   }
 }
 
+// The other player, standing on the balcony.
+const hitsPlayer = (g, e, seat) => Math.abs(e.x - handX(seat) - (seat ? 28 : -28)) < 32 && e.y > HAND_Y - 42 && e.y < HAND_Y + 66 && !(g.players[seat].out > 0);
+function hitPlayer(g, e, seat) {
+  e.gone = true;
+  const them = g.players[seat];
+  const counts = !(them.safe > 0);
+  if (counts) {
+    Object.assign(them, { hurt: VERSUS.hurt, safe: VERSUS.hurt + VERSUS.safe });
+    g.players[e.owner].faces += 1;
+    win(g, e.owner, VERSUS.face);
+  }
+  emit(g, 'face', { x: e.x, y: e.y, seat: e.owner, n: e.n, points: counts ? VERSUS.face : 0 });
+}
+
 // The neighbour's building. An egg next to the lit window scares off whoever is climbing there.
 function hitWall(g, e, seat) {
   e.gone = true;
   const who = g.people.find((p) => p.state === 'inside' && p.target === seat && Math.abs(climbed(g, p) - e.y) < REACH);
   emit(g, 'wall', { x: e.x, y: e.y, seat: e.owner, n: e.n });
-  if (!who) return;
+  if (!who || g.vs) return; // rivals do not rescue each other
   who.state = 'flee';
   who.x = doorX(seat) - away(seat) * 30;
   who.dir = away(seat);
@@ -237,7 +278,7 @@ function hitWall(g, e, seat) {
   emit(g, 'save', { x: doorX(seat), y: 190, seat: e.owner, points: SAVE_POINTS });
 }
 
-const comboOpen = (g, p, seat) => p.by === 1 - seat && g.time - p.at < COMBO;
+const comboOpen = (g, p, seat) => !g.vs && p.by === 1 - seat && g.time - p.at < COMBO;
 const canBeHit = (g, p, seat) => p.state === 'flee' ? comboOpen(g, p, seat) : !['slip', 'inside'].includes(p.state) || (p.state === 'slip' && comboOpen(g, p, seat));
 
 function touches(e, p) {
@@ -250,7 +291,11 @@ function win(g, seat, points) {
   g.score += points;
   g.levelHits += 1;
   g.players[seat].hits += 1;
-  if (g.levelHits < g.rules.quota) return;
+  g.players[seat].points += points;
+  if (!g.vs && g.levelHits >= g.rules.quota) levelUp(g);
+}
+
+function levelUp(g) {
   g.level += 1;
   g.levelHits = 0;
   g.rules = rulesFor(g.level);
@@ -357,10 +402,10 @@ function caught(g, p) {
   const me = g.players[seat];
   Object.assign(p, { state: 'leave', target: -1, dir: away(seat), x: doorX(seat) });
   if (me.out > 0) return;
-  me.out = AWAY;
+  me.out = g.vs ? VERSUS.away : AWAY;
   me.caught += 1;
   emit(g, 'caught', { seat, who: p.type });
-  if (g.players[1 - seat].out > 0) {
+  if (!g.vs && g.players[1 - seat].out > 0) {
     g.over = true;
     emit(g, 'over', {});
   }
@@ -378,7 +423,7 @@ export function pack(g, events, ack) {
     people: g.people.map((p) => FIELDS.map((f) => round(p[f]))),
     air: g.air.map((a) => FLYING.map((f) => round(a[f]))),
     eggs: g.eggs.map((e) => [e.owner, e.n, e.x, e.y, e.vx, e.vy, e.age].map(round)),
-    players: g.players.map((p) => ({ ...p, reload: round(p.reload), out: round(p.out), gap: round(p.gap), free: round(p.free) })),
+    players: g.players.map((p) => ({ ...p, reload: round(p.reload), out: round(p.out), gap: round(p.gap), free: round(p.free), hurt: round(p.hurt), safe: round(p.safe) })),
   };
 }
 
@@ -426,6 +471,8 @@ export function coast(g, dt) {
   for (const me of g.players) {
     me.gap = Math.max(0, me.gap - dt);
     me.free = Math.max(0, me.free - dt);
+    me.hurt = Math.max(0, me.hurt - dt);
+    me.safe = Math.max(0, me.safe - dt);
     if (me.reload > 0) {
       me.reload = Math.max(0, me.reload - dt);
       if (!me.reload) me.eggsLeft = RULES.eggs;
@@ -439,6 +486,7 @@ export function coast(g, dt) {
 // Human on purpose: needs a moment to notice trouble, starts off target and
 // corrects from throw to throw. Someone who never misses leaves nothing to fear.
 export const NEIGHBOUR = { error: 0.085, pace: 1.2, notice: 0.7, crowd: 2 }; // crowd: how much worse the aim is on moving people
+export const RIVAL = { error: 0.083, pace: 1.12, crowd: 1.6 };
 export function createBot(seat, { error = 0.05, pace = 1, notice = 0, crowd = 1, seed = 1, saves = true } = {}) {
   const rand = random(seed);
   let wait = 1;
@@ -452,7 +500,7 @@ export function createBot(seat, { error = 0.05, pace = 1, notice = 0, crowd = 1,
   };
   return function play(g, dt) {
     wait -= dt;
-    const trouble = saves && intruder(g, 1 - seat);
+    const trouble = saves && !g.vs && intruder(g, 1 - seat);
     if (trouble && trouble.id !== alarm.id) {
       alarm = { id: trouble.id, at: g.time + notice * (0.5 + rand()), off: (rand() < 0.5 ? -1 : 1) * error * (0.5 + rand()) };
     }
@@ -474,10 +522,11 @@ export function createBot(seat, { error = 0.05, pace = 1, notice = 0, crowd = 1,
       aim.angle += alarm.off;
       alarm.off *= 0.4;
     }
+    else if (g.vs && !(g.players[1 - seat].safe > 0) && !(g.players[1 - seat].out > 0) && rand() < 0.2) aim = solve(handX(1 - seat), HAND_Y + 20);
     else if (drone && (drone.target === seat || rand() < 0.5)) aim = solve(drone.x, airY(drone));
     else {
       sloppy = crowd;
-      const worth = (p) => (isThreat(p) ? 500 - Math.abs(p.x - doorX(p.target)) * 0.5 : p.state === 'call' ? 300 : 100) - Math.abs(p.x - handX(seat)) * 0.1;
+      const worth = (p) => (isThreat(p) && !(g.vs && p.target !== seat) ? 500 - Math.abs(p.x - doorX(p.target)) * 0.5 : p.state === 'call' ? 300 : 100) - Math.abs(p.x - handX(seat)) * 0.1;
       const p = g.people.filter((q) => canBeHit(g, q, seat) && q.state !== 'flee' && q.x > 90 && q.x < W - 90).sort((a, b) => worth(b) - worth(a))[0];
       if (!p) return;
       const moving = !['call', 'slip'].includes(p.state) && !(p.state === 'angry' && p.timer > 0);

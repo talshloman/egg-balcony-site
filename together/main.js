@@ -3,7 +3,7 @@ import { APP, RULES } from './src/config.js';
 import { createInput } from './src/input.js';
 import { audio } from './src/audio.js';
 import { fillPhone } from './src/fullscreen.js';
-import { createTogether, createBot, NEIGHBOUR, step, coast, throwEgg, reload, canThrow, pack, unpack, spend, HAND_Y, handX } from './rules.js';
+import { createTogether, createBot, NEIGHBOUR, RIVAL, VERSUS, step, coast, throwEgg, reload, canThrow, pack, unpack, spend, HAND_Y, handX } from './rules.js';
 import { throwSpeed } from './src/engine.js';
 import { createRenderer, mirror, mirrorEvent } from './render.js';
 import { connect, newCode, CODE } from './net.js';
@@ -20,8 +20,9 @@ const SEND = 1 / 15;
 const canvas = $('street');
 const renderer = createRenderer(canvas);
 let mode = ''; // 'bot' | 'net'
+let versus = false; // one against the other
 let seat = 0;
-let g = createTogether(1);
+let g = createTogether(1, versus);
 let bot = null;
 let line = null;
 let here = false; // the neighbour is on the line
@@ -49,20 +50,20 @@ function toast(text) {
 
 function begin(seed) {
   audio.unlock();
-  g = createTogether(seed);
+  g = createTogether(seed, versus);
   g.sent = 0;
   [pending, sendIn, outbox, ack, toastT] = [0, 0, [], 0, 0];
   renderer.reset();
-  if (mode === 'bot') bot = createBot(1, { ...NEIGHBOUR, seed });
+  if (mode === 'bot') bot = createBot(1, { ...(versus ? RIVAL : NEIGHBOUR), seed });
   show('play');
 }
 
 // ---------- two players ----------
-const linkOf = (code) => `${location.origin}${location.pathname}${location.search}#room=${code}`;
+const linkOf = (code) => `${location.origin}${location.pathname}${location.search}#${versus ? 'vs' : 'room'}=${code}`;
 function join(code) {
   mode = 'net';
   here = false;
-  g = createTogether(1);
+  g = createTogether(1, versus);
   $('link').value = linkOf(code);
   waiting('מתחברים...', '', false);
   line = connect(SERVER + code, {
@@ -165,6 +166,7 @@ function handle(e) {
   const sound = { save: 'record', wall: 'miss', caught: 'over', back: 'escape', flight: e.kind }[e.type] ?? e.type;
   if (e.type !== 'over') audio.play(sound);
   if (e.type === 'hit' && e.combo) audio.play('trick');
+  if (g.vs) return handleVersus(e);
   if (e.type === 'enter') toast(e.seat ? 'עולים אל החבר! זרקו על העיגול!' : 'עולים אליך! רק החבר יכול להציל');
   if (e.type === 'save') toast(e.seat ? 'החבר הציל אותך!' : 'הצלת את החבר!');
   if (e.type === 'flight' && e.kind === 'drone') {
@@ -177,12 +179,26 @@ function handle(e) {
   if (e.type === 'level') toast(`שלב ${e.level}! נהיה חם ברחוב`);
   if (e.type === 'over') finish();
 }
+function handleVersus(e) {
+  if (e.type === 'enter' && !e.seat) toast('עולים אליך! אין מי שיציל');
+  if (e.type === 'flight' && e.kind === 'drone' && !e.seat) toast('רחפן משטרה בדרך אליך! הפילו אותו');
+  if (e.type === 'filmed' && !e.seat) toast('הרחפן הזעיק שוטרים!');
+  if (e.type === 'gift') toast(e.seat ? 'היריב קיבל ביצים בלי הגבלה' : 'משלוח! ביצים בלי הגבלה');
+  if (e.type === 'caught') toast(e.seat ? 'תפסו את היריב! זה הזמן לצבור' : `תפסו אותך! חוזרים בעוד ${VERSUS.away} שניות`);
+  if (e.type === 'back' && !e.seat) toast('חזרת למרפסת!');
+  if (e.type === 'face' && e.points) toast(e.seat ? 'חטפת ביצה בפנים!' : 'ביצה בפנים של היריב!');
+  if (e.type === 'hurry') toast(`${VERSUS.hurry} שניות אחרונות!`);
+  if (e.type === 'over') finish();
+}
 function finish() {
   const [me, other] = view().players;
-  $('over-score').textContent = g.score;
-  $('over-mine').textContent = me.saves;
-  $('over-theirs').textContent = other.saves;
-  $('over-combos').textContent = g.combos;
+  const lead = me.points - other.points;
+  const facts = g.vs
+    ? [['היריב', other.points], ['ביצים בפנים', me.faces], ['תפסו אותך', me.caught]]
+    : [['הצלת את החבר', me.saves], ['החבר הציל אותך', other.saves], ['פגיעות ביחד', g.combos]];
+  $('over-title').textContent = !g.vs ? 'תפסו את שניכם' : lead > 0 ? 'ניצחת!' : lead < 0 ? 'היריב ניצח' : 'תיקו!';
+  $('over-score').textContent = g.vs ? me.points : g.score;
+  [...document.querySelectorAll('#over dl > div')].forEach((row, i) => [row.children[0].textContent, row.children[1].textContent] = facts[i]);
   input.cancel();
   show('over');
 }
@@ -192,11 +208,25 @@ function put(id, text) {
   if ($(id).textContent !== String(text)) $(id).textContent = text;
 }
 function hud(me) {
+  if (g.vs) {
+    const [mine, theirs] = view().players.map((p) => p.points);
+    const left = Math.max(0, Math.ceil(VERSUS.time - g.time));
+    put('score', mine);
+    put('level', `היריב ${theirs}`);
+    put('goal', `נשארו ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+    $('progress').style.transform = `scaleX(${left / VERSUS.time})`;
+    $('box').classList.toggle('gold', mine > theirs);
+    return carton(me);
+  }
+  $('box').classList.remove('gold');
   put('score', g.score);
   put('level', `שלב ${g.level}`);
   const left = Math.max(1, g.rules.quota - g.levelHits);
   put('goal', left === 1 ? 'עוד פגיעה אחת' : `עוד ${left} פגיעות ביחד`);
   $('progress').style.transform = `scaleX(${Math.min(1, g.levelHits / g.rules.quota)})`;
+  carton(me);
+}
+function carton(me) {
   $('carton').classList.toggle('free', me.free > 0);
   const label = me.free > 0 ? 'ביצים בלי הגבלה' : me.reload > 0 ? 'פותח תבנית חדשה' : `נשארו ${me.eggsLeft} ביצים. לחיצה פותחת תבנית חדשה`;
   if ($('carton').getAttribute('aria-label') !== label) $('carton').setAttribute('aria-label', label);
@@ -242,7 +272,7 @@ function home() {
   line?.close();
   [line, bot, mode, seat] = [null, null, '', 0];
   history.replaceState(null, '', location.pathname + location.search);
-  g = createTogether(1);
+  g = createTogether(1, versus);
   show('start');
 }
 
@@ -250,7 +280,7 @@ for (let i = 0; i < RULES.eggs; i++) $('carton').append(document.createElement('
 $('carton').addEventListener('click', openCarton);
 function invite() {
   const code = newCode();
-  history.replaceState(null, '', `${location.pathname}${location.search}#room=${code}`);
+  history.replaceState(null, '', linkOf(code));
   join(code);
 }
 $('btn-invite').addEventListener('click', invite);
@@ -263,13 +293,13 @@ $('btn-bot').addEventListener('click', () => {
 $('btn-join').addEventListener('click', () => {
   audio.unlock();
   fillPhone();
-  join(CODE.exec(location.hash)[1]);
+  join(CODE.exec(location.hash)[2]);
 });
 document.addEventListener('visibilitychange', () => here && line?.send({ k: 'away', on: document.hidden }));
 canvas.addEventListener('pointerup', () => screen === 'play' && fillPhone()); // whoever invited has not tapped since the friend came
 $('btn-copy').addEventListener('click', async () => {
   try {
-    if (canShare()) return await navigator.share({ text: 'בוא נזרוק ביצים ביחד! אני במרפסת ממול.', url: $('link').value });
+    if (canShare()) return await navigator.share({ text: versus ? 'אני מאתגר אותך לקרב ביצים! שתי דקות, אני במרפסת ממול.' : 'בואו נזרוק ביצים ביחד! אני במרפסת ממול.', url: $('link').value });
   } catch (e) {
     if (e.name === 'AbortError') return;
   }
@@ -284,7 +314,7 @@ $('btn-leave').addEventListener('click', home);
 $('btn-home').addEventListener('click', home);
 $('btn-again').addEventListener('click', () => {
   if (mode === 'net' && !here) {
-    g = createTogether(1);
+    g = createTogether(1, versus);
     waiting('החבר כבר יצא', 'אפשר לשלוח שוב את הקישור. המשחק יתחיל כשיצטרפו.', true);
   } else if (mode === 'bot' || seat === 0) begin(newSeed());
   else line.send({ k: 'again' });
@@ -293,9 +323,17 @@ setInterval(() => here && line?.send({ k: 'ping', at: performance.now() }), 3000
 new ResizeObserver(() => renderer.resize()).observe(canvas);
 renderer.resize();
 show('start');
-const code = CODE.exec(location.hash)?.[1];
-if (code) show('join');
-else if (location.hash === '#invite') invite();
+// The two ways to play: on the first screen, and for whoever opens an invitation.
+function setVersus(on) {
+  versus = on;
+  document.querySelector(`[name=way][value=${on ? 'vs' : 'room'}]`).checked = true;
+  for (const el of document.querySelectorAll('[data-way]')) el.hidden = (el.dataset.way === 'vs') !== on;
+}
+for (const input of document.querySelectorAll('[name=way]')) input.addEventListener('change', () => setVersus(input.value === 'vs'));
+const invitation = CODE.exec(location.hash);
+setVersus(invitation ? invitation[1] === 'vs' : document.querySelector('[name=way]:checked').value === 'vs');
+if (invitation) show('join');
+addEventListener('hashchange', () => location.reload()); // another invitation opened in this tab
 requestAnimationFrame(frame);
 
 // For the checks on this computer only.

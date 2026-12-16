@@ -27,15 +27,26 @@
 <main>
   <section id="start" class="panel" aria-labelledby="start-title">
     <h1 id="start-title">שכנים</h1>
-    <ul>
+    <ul data-way="vs" hidden>
+      <li>שתי דקות. מי שצובר יותר נקודות מנצח.</li>
+      <li>אפשר לזרוק ביצה על היריב: 50 נקודות, והוא עסוק רגע בלנגב.</li>
+      <li>עצרו את מי שבא אליכם לפני הדלת. מי שנתפס יוצא ל-5 שניות.</li>
+      <li>פגיעה במטוס נותנת ביצים בלי הגבלה רק למי שפגע.</li>
+    </ul>
+    <ul data-way="room">
       <li>אתם במרפסת משמאל, החבר במרפסת ממול. הניקוד משותף.</li>
       <li>מישהו עולה אל החבר? זרקו ביצה על העיגול האדום בבניין שלו. רק אתם יכולים להציל אותו.</li>
       <li>פגעתם שניכם באותו אדם? הנקודות כפולות.</li>
       <li>הפילו את רחפן המשטרה לפני שיזעיק שוטרים. פגיעה במטוס נותנת לשניכם ביצים בלי הגבלה.</li>
     </ul>
     <div class="launch">
+      <fieldset>
+        <legend>איך משחקים?</legend>
+        <label><input type="radio" name="way" value="room" checked><span>ביחד</span></label>
+        <label><input type="radio" name="way" value="vs"><span>אחד נגד השני</span></label>
+      </fieldset>
       <button type="button" id="btn-invite" class="primary">להזמין חבר/ה</button>
-      <button type="button" id="btn-bot">לנסות עם שכן-מחשב</button>
+      <button type="button" id="btn-bot">לשחק עם המחשב</button>
       <div class="row links"><a href="../">למשחק הרגיל</a><a href="../privacy.html">פרטיות</a></div>
     </div>
   </section>
@@ -49,8 +60,13 @@
     </div>
   </section>
   <section id="join" class="panel" aria-labelledby="join-title" hidden>
-    <h1 id="join-title">הזמינו אותך לשחק ביחד</h1>
-    <ul>
+    <h1 id="join-title"><span data-way="room">הזמינו אותך לשחק ביחד</span><span data-way="vs" hidden>הזמינו אותך לקרב ביצים</span></h1>
+    <ul data-way="vs" hidden>
+      <li>אתם במרפסת משמאל, היריב במרפסת ממול. שתי דקות, ומי שצובר יותר מנצח.</li>
+      <li>גוררים אחורה ומשחררים כדי לזרוק. אפשר גם על היריב: 50 נקודות.</li>
+      <li>עצרו את מי שבא אליכם לפני הדלת. מי שנתפס יוצא ל-5 שניות.</li>
+    </ul>
+    <ul data-way="room">
       <li>אתם במרפסת משמאל, החבר במרפסת ממול. הניקוד משותף.</li>
       <li>גוררים אחורה ומשחררים כדי לזרוק.</li>
       <li>מישהו עולה אל החבר? זרקו ביצה על העיגול האדום בבניין שלו. רק אתם יכולים להציל אותו.</li>
@@ -59,12 +75,12 @@
     <div class="row links"><a href="../privacy.html">פרטיות</a></div>
   </section>
   <section id="over" class="panel" role="dialog" aria-modal="true" aria-labelledby="over-title" hidden>
-    <h2 id="over-title">תפסו את שניכם</h2>
+    <h2 id="over-title"></h2>
     <p class="big" id="over-score"></p>
     <dl>
-      <div><dt>הצלת את החבר</dt><dd id="over-mine"></dd></div>
-      <div><dt>החבר הציל אותך</dt><dd id="over-theirs"></dd></div>
-      <div><dt>פגיעות ביחד</dt><dd id="over-combos"></dd></div>
+      <div><dt></dt><dd></dd></div>
+      <div><dt></dt><dd></dd></div>
+      <div><dt></dt><dd></dd></div>
     </dl>
     <div class="actions">
       <button type="button" id="btn-again" class="primary">עוד סיבוב</button>

@@ -118,7 +118,15 @@ export function createRenderer(canvas) {
       text(e.x, Math.min(e.y, 330) + 30, `+${e.points}`, YOLK, 32);
       if (!calm.matches) shake = e.kind === 'bird' ? 3 : 8;
     }
-    if (e.type === 'gift') for (const x of [WORLD.handX, W - WORLD.handX]) text(x, HAND_Y + 20, 'ביצים חופשי!', '#7ee0a1', 34);
+    if (e.type === 'gift') for (const [seat, x] of [WORLD.handX, W - WORLD.handX].entries()) if (!g.vs || seat === e.seat) text(x, HAND_Y + 20, 'ביצים חופשי!', '#7ee0a1', 34);
+    if (e.type === 'face') {
+      burst(e.x, e.y, 16);
+      if (e.points) {
+        ring(e.x, e.y);
+        text(clamp(e.x, 190, W - 190), e.y + 60, `בול! +${e.points}`, YOLK, 40);
+        if (!calm.matches) shake = e.seat ? 13 : 7;
+      }
+    }
     if (e.type === 'save') {
       text(clamp(e.x, 190, W - 190), 270, `הצלה! +${e.points}`, '#7ee0a1', 40);
       ring(e.x, e.y);
@@ -193,7 +201,16 @@ export function createRenderer(canvas) {
     for (const p of climbers) scenery.stairwell({ ...p, x: 0, goal: 1, timer: (p.timer / g.rules.climb) * RULES.stairs[1] }, T, cast.peek);
     if (me.out > 0) return;
     body.thrower({ climb: 0, reload: me.reload, eggsLeft: me.eggsLeft }, aim, dt, T, -HAND_Y, eye);
+    if (me.hurt > 0) yolkOn(212, -HAND_Y - 30);
     scenery.rail(196, 238, -HAND_Y + 46);
+  }
+
+  // An egg right in the face.
+  function yolkOn(x, y) {
+    c.fillStyle = WHITE;
+    for (const [dx, dy, r] of [[0, 0, 17], [-13, 7, 9], [12, 9, 10], [3, 17, 8]]) pen.circle(x + dx, y + dy, r);
+    c.fillStyle = YOLK;
+    pen.circle(x, y, 8);
   }
 
   // Who is in danger must be clear at a glance: over the neighbour's door it is a call for help.
@@ -208,6 +225,7 @@ export function createRenderer(canvas) {
     const rows = [-92, -WORLD.handY[0] - 28, -HAND_Y - 28];
     const k = clamp(1 - climber.timer / g.rules.climb);
     const y = -(95 + (HAND_Y - 65) * k);
+    if (seat && g.vs) return;
     if (seat) {
       // the spot to hit, moving up with the climber
       const tx = W - WALL;

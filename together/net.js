@@ -1,6 +1,7 @@
 // The line between two players. Rejoins by itself after a short break.
 // 16 letters and digits: a room cannot be found by guessing.
-export const CODE = /^#room=([0-9a-z]{16})$/;
+// room: together, vs: one against the other
+export const CODE = /^#(room|vs)=([0-9a-z]{16})$/;
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => (b % 36).toString(36)).join('');
 
 // on: { seat(i, both), peer(isHere, ourLine), message(m), full(), lost() }
