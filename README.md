@@ -1,7 +1,5 @@
-# Eggs from the Balcony · ביצים מהמרפסת
+# Messy Lunch
 
-Play: https://talshloman.github.io/egg-balcony-site/
+The game moved to https://eggs.messylunch.com/
 
-Privacy: https://talshloman.github.io/egg-balcony-site/privacy.html
-
-This repository only holds the published web build.
+This repository only holds the published pages.

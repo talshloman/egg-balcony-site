@@ -1,124 +1,18 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-to="together/">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src wss://rooms.egg-balcony.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#5cbfe0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>שכנים: ביצים מהמרפסת, ביחד</title>
-<link rel="icon" href="../icon.svg">
-<link rel="stylesheet" href="v-bbf2d7e504/base.css">
-<link rel="modulepreload" href="v-bbf2d7e504/main.js">
-<link rel="modulepreload" href="v-bbf2d7e504/net.js">
-<link rel="modulepreload" href="v-bbf2d7e504/render.js">
-<link rel="modulepreload" href="v-bbf2d7e504/rules.js">
-<link rel="modulepreload" href="v-bbf2d7e504/strings.js">
-<link rel="modulepreload" href="v-bbf2d7e504/trust.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/compat.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/config.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/input.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/audio.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/fullscreen.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/engine.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/air.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/strings.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/pen.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/scenery.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/cast.js">
-<link rel="modulepreload" href="v-bbf2d7e504/src/flyers.js">
-<link rel="stylesheet" href="v-bbf2d7e504/style.css">
+<link rel="canonical" href="https://eggs.messylunch.com/together/">
+
+<link rel="stylesheet" href="/egg-balcony-site/moved.css">
+<script src="/egg-balcony-site/moved.js"></script>
+<noscript><meta http-equiv="refresh" content="0; url=https://eggs.messylunch.com/together/"></noscript>
 </head>
 <body>
-<canvas id="street" tabindex="0" role="application" aria-label="הרחוב בין שתי המרפסות. חצים מכוונים, רווח זורק, R פותח תבנית חדשה."></canvas>
-<div id="hud" role="region" aria-label="מצב המשחק" hidden>
-  <button type="button" id="carton"></button>
-  <div class="box" id="box">
-    <strong id="score">0</strong>
-    <span id="level"></span>
-    <span id="goal"></span>
-    <div class="bar"><div id="progress"></div></div>
-    <div id="duel" hidden>
-      <p class="me"><small>אני</small><b id="mine">0</b></p>
-      <p id="clock"></p>
-      <p class="rival"><small>היריב</small><b id="theirs">0</b></p>
-      <div class="pull"><div id="tug"></div></div>
-    </div>
-  </div>
-  <p id="sign" role="status"></p>
-</div>
-<button type="button" id="btn-dodge" aria-keyshortcuts="W S" hidden><b id="dodge-way" aria-hidden="true"></b>לברוח</button>
-<p id="toast" role="status"></p>
-<main>
-  <section id="start" class="panel" aria-labelledby="start-title">
-    <h1 id="start-title">שכנים</h1>
-    <ul data-way="vs" hidden>
-      <li>שתי דקות. מי שצובר יותר נקודות מנצח.</li>
-      <li>ביצה בפנים של היריב שווה 50 נקודות.</li>
-      <li>ביצה או שוטר בדרך אליכם? "לברוח" מקפיץ קומה (W או S במקלדת). מי שנתפס יוצא ל-5 שניות.</li>
-      <li>פגיעה במטוס נותנת ביצים בלי הגבלה רק למי שפגע.</li>
-    </ul>
-    <ul data-way="room">
-      <li>אתם במרפסת משמאל, החבר במרפסת ממול. הניקוד משותף.</li>
-      <li>מישהו עולה אל החבר? זרקו ביצה על העיגול האדום בבניין שלו. רק אתם יכולים להציל אותו.</li>
-      <li>פגעתם שניכם באותו אדם? הנקודות כפולות.</li>
-      <li>הפילו את רחפן המשטרה לפני שיזעיק שוטרים. פגיעה במטוס נותנת לשניכם ביצים בלי הגבלה.</li>
-    </ul>
-    <div class="launch">
-      <fieldset>
-        <legend>איך משחקים?</legend>
-        <label><input type="radio" name="way" value="room" checked><span>ביחד</span></label>
-        <label><input type="radio" name="way" value="vs"><span>אחד נגד השני</span></label>
-      </fieldset>
-      <button type="button" id="btn-back" class="primary" hidden>שוב עם אותו חבר/ה</button>
-      <button type="button" id="btn-invite" class="primary" disabled>להזמין חבר/ה</button>
-      <button type="button" id="btn-bot" disabled>לשחק עם המחשב</button>
-      <div class="row links"><a href="../">למשחק הרגיל</a><a href="../privacy.html">פרטיות</a><a href="play.html" lang="en" hreflang="en">English</a></div>
-    </div>
-  </section>
-  <section id="wait" class="panel" aria-labelledby="wait-title" hidden>
-    <h2 id="wait-title" role="status"></h2>
-    <p id="wait-text"></p>
-    <div id="loader" aria-hidden="true"><i></i><i></i><i></i></div>
-    <input id="link" readonly dir="ltr" aria-label="קישור ההזמנה">
-    <div class="actions">
-      <button type="button" id="btn-copy" class="primary">להעתיק קישור</button>
-      <button type="button" id="btn-leave">חזרה</button>
-    </div>
-  </section>
-  <section id="join" class="panel" aria-labelledby="join-title" hidden>
-    <h1 id="join-title"><span data-way="room">הזמינו אותך לשחק ביחד</span><span data-way="vs" hidden>הזמינו אותך לקרב ביצים</span></h1>
-    <ul data-way="vs" hidden>
-      <li>אתם במרפסת משמאל. שתי דקות, ומי שצובר יותר מנצח.</li>
-      <li>גוררים אחורה ומשחררים. ביצה בפנים של היריב: 50 נקודות.</li>
-      <li>ביצה או שוטר בדרך אליכם? "לברוח" מקפיץ קומה.</li>
-      <li>מי שנתפס יוצא ל-5 שניות.</li>
-    </ul>
-    <ul data-way="room">
-      <li>אתם במרפסת משמאל, החבר במרפסת ממול. הניקוד משותף.</li>
-      <li>גוררים אחורה ומשחררים כדי לזרוק.</li>
-      <li>מישהו עולה אל החבר? זרקו ביצה על העיגול האדום בבניין שלו. רק אתם יכולים להציל אותו.</li>
-    </ul>
-    <button type="button" id="btn-join" class="primary" disabled>יאללה, לשחק</button>
-    <div class="row links"><a href="../privacy.html">פרטיות</a><a href="play.html" lang="en" hreflang="en">English</a></div>
-  </section>
-  <section id="over" class="panel" role="dialog" aria-modal="true" aria-labelledby="over-title" hidden>
-    <h2 id="over-title"></h2>
-    <p class="big" id="over-score"></p>
-    <dl>
-      <div><dt></dt><dd></dd></div>
-      <div><dt></dt><dd></dd></div>
-      <div><dt></dt><dd></dd></div>
-    </dl>
-    <p id="over-note" role="status" hidden></p>
-    <div class="actions">
-      <button type="button" id="btn-again" class="primary">עוד סיבוב</button>
-      <button type="button" id="btn-no" hidden>לא עכשיו</button>
-      <button type="button" id="btn-home">יציאה</button>
-    </div>
-  </section>
-</main>
-<script type="module" src="v-bbf2d7e504/main.js"></script>
+<p>המשחק עבר לכתובת חדשה: <a href="https://eggs.messylunch.com/together/">eggs.messylunch.com</a></p>
 </body>
 </html>
