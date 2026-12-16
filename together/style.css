@@ -13,3 +13,4 @@
 }
 #join .primary { display: block; margin: 12px auto 0; }
 .links { margin-top: 0; }
+button:disabled { opacity: .55; cursor: default; } /* until the game has loaded */

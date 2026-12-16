@@ -322,6 +322,7 @@ $('btn-again').addEventListener('click', () => {
 setInterval(() => here && line?.send({ k: 'ping', at: performance.now() }), 3000);
 new ResizeObserver(() => renderer.resize()).observe(canvas);
 renderer.resize();
+for (const id of ['btn-invite', 'btn-bot', 'btn-join']) $(id).disabled = false; // a tap before this point would be lost
 show('start');
 // The two ways to play: on the first screen, and for whoever opens an invitation.
 function setVersus(on) {

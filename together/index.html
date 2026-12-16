@@ -10,6 +10,22 @@
 <title>שכנים: ביצים מהמרפסת, ביחד</title>
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="base.css">
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="net.js">
+<link rel="modulepreload" href="render.js">
+<link rel="modulepreload" href="rules.js">
+<link rel="modulepreload" href="trust.js">
+<link rel="modulepreload" href="src/compat.js">
+<link rel="modulepreload" href="src/config.js">
+<link rel="modulepreload" href="src/input.js">
+<link rel="modulepreload" href="src/audio.js">
+<link rel="modulepreload" href="src/fullscreen.js">
+<link rel="modulepreload" href="src/engine.js">
+<link rel="modulepreload" href="src/air.js">
+<link rel="modulepreload" href="src/pen.js">
+<link rel="modulepreload" href="src/scenery.js">
+<link rel="modulepreload" href="src/cast.js">
+<link rel="modulepreload" href="src/flyers.js">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -45,8 +61,8 @@
         <label><input type="radio" name="way" value="room" checked><span>ביחד</span></label>
         <label><input type="radio" name="way" value="vs"><span>אחד נגד השני</span></label>
       </fieldset>
-      <button type="button" id="btn-invite" class="primary">להזמין חבר/ה</button>
-      <button type="button" id="btn-bot">לשחק עם המחשב</button>
+      <button type="button" id="btn-invite" class="primary" disabled>להזמין חבר/ה</button>
+      <button type="button" id="btn-bot" disabled>לשחק עם המחשב</button>
       <div class="row links"><a href="../">למשחק הרגיל</a><a href="../privacy.html">פרטיות</a></div>
     </div>
   </section>
@@ -71,7 +87,7 @@
       <li>גוררים אחורה ומשחררים כדי לזרוק.</li>
       <li>מישהו עולה אל החבר? זרקו ביצה על העיגול האדום בבניין שלו. רק אתם יכולים להציל אותו.</li>
     </ul>
-    <button type="button" id="btn-join" class="primary">יאללה, לשחק</button>
+    <button type="button" id="btn-join" class="primary" disabled>יאללה, לשחק</button>
     <div class="row links"><a href="../privacy.html">פרטיות</a></div>
   </section>
   <section id="over" class="panel" role="dialog" aria-modal="true" aria-labelledby="over-title" hidden>
