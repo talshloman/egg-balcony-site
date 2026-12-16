@@ -1,5 +1,5 @@
-// All Hebrew text that code puts on the screen.
-export const T = {
+// All text that code puts on the screen, in both languages. The page says which one it is.
+export const HE = {
   floor: (floor, level) => (floor === level ? `קומה ${floor}` : `קומה ${floor}, שלב ${level}`),
   goal: (left) => (left === 1 ? 'עוד פגיעה אחת' : `עוד ${left} פגיעות`),
   eggs: (n) => `נשארו ${n} ביצים. לחיצה פותחת תבנית חדשה`,
@@ -11,7 +11,7 @@ export const T = {
   price: (cost, missing) => (missing ? `חסרות ${missing} נקודות` : `${cost} נקודות`),
   alarm: (who, ways, cost) => {
     const keys = [ways.up && 'W סולם למעלה', ways.down && 'S חבל למטה'].filter(Boolean).join(', ');
-    return `${T.inside[who]} ${ways.missing ? T.price(cost, ways.missing) : `${keys}, ${cost} נקודות`}`;
+    return `${HE.inside[who]} ${ways.missing ? HE.price(cost, ways.missing) : `${keys}, ${cost} נקודות`}`;
   },
   install: {
     apple: 'באייפון: לוחצים על כפתור השיתוף של הדפדפן ובוחרים "הוספה למסך הבית".',
@@ -20,6 +20,10 @@ export const T = {
   play: 'יאללה, לזרוק',
   market: 'סוכך מגן על מי שמתחתיו. ביצה שקופצת ממנו ופוגעת שווה כפול.',
   harder: 'נהיה חם ברחוב!',
+  trickHit: 'טריק ×2',
+  freeShout: 'ביצים חופשי!',
+  fromStart: 'מהתחלה',
+  again: 'עוד סיבוב',
   flight: {
     bird: 'יונים! נקודות קלות, אבל הן חוסמות ביצים',
     drone: 'רחפן משטרה! להפיל אותו לפני שיזעיק שוטר',
@@ -64,9 +68,9 @@ export const T = {
       rush: () => 'הרחוב מלא וממהר.',
       night: () => 'פחות רואים אתכם, יותר סיורים.',
     },
-    today: (d) => `היום: ${T.daily.name[d.twist.name]}. ${T.daily.how[d.twist.name](d.twist)}`,
+    today: (d) => `היום: ${HE.daily.name[d.twist.name]}. ${HE.daily.how[d.twist.name](d.twist)}`,
     left: (n) => (n === 1 ? 'נשאר ניסיון אחד' : `נשארו ${n} ניסיונות`),
-    tomorrow: (d) => `מחר: ${T.daily.name[d.twist.name]}`,
+    tomorrow: (d) => `מחר: ${HE.daily.name[d.twist.name]}`,
     done: 'סיימת להיום!',
     best: (n) => `הטוב היום: ${n}`,
     record: 'הטוב היום!',
@@ -78,10 +82,103 @@ export const T = {
     passed: 'עברת את החבר!',
     short: (n) => (n > 0 ? `חסרו לך ${n} נקודות` : 'בדיוק אותו ניקוד'),
     // One egg for every level reached, and who ended it.
-    card: (d, s) => `ביצים מהמרפסת, רחוב יומי ${d.number}\n${T.daily.icon[d.twist.name]} ${T.daily.name[d.twist.name]}${s.easy ? ' (מצב נגיש)' : ''}\n${'🥚'.repeat(Math.min(12, s.level))}${s.who === 'suit' ? '💼' : s.who ? '👮' : ''} ${s.best} נקודות\nמי עובר אותי היום?`,
+    card: (d, s) => `ביצים מהמרפסת, רחוב יומי ${d.number}\n${HE.daily.icon[d.twist.name]} ${HE.daily.name[d.twist.name]}${s.easy ? ' (מצב נגיש)' : ''}\n${'🥚'.repeat(Math.min(12, s.level))}${s.who === 'suit' ? '💼' : s.who ? '👮' : ''} ${s.best} נקודות\nמי עובר אותי היום?`,
   },
   easy: (on) => `מצב נגיש: ${on ? 'פועל' : 'כבוי'}`,
   sound: (on) => `צליל: ${on ? 'פועל' : 'כבוי'}`,
   stats: (on) => `נתונים אנונימיים: ${on ? 'פועל' : 'כבוי'}`,
   meters: (n) => `${n} מ׳`,
 };
+
+export const EN = {
+  floor: (floor, level) => (floor === level ? `Floor ${floor}` : `Floor ${floor}, level ${level}`),
+  goal: (left) => (left === 1 ? '1 hit to go' : `${left} hits to go`),
+  eggs: (n) => `${n} ${n === 1 ? 'egg' : 'eggs'} left. Press to open a new carton`,
+  reloading: 'Opening a new carton',
+  climbed: (n) => `Up to floor ${n}!`,
+  inside: { police: 'Cop on the stairs!', suit: 'Suit on the stairs!' },
+  fooled: { police: 'The cop lost you!', suit: 'The suit lost you!' },
+  escape: { up: 'Ladder up', down: 'Rope down' },
+  price: (cost, missing) => (missing ? `${missing} points short` : `${cost} points`),
+  alarm: (who, ways, cost) => {
+    const keys = [ways.up && 'W ladder up', ways.down && 'S rope down'].filter(Boolean).join(', ');
+    return `${EN.inside[who]} ${ways.missing ? EN.price(cost, ways.missing) : `${keys}, ${cost} points`}`;
+  },
+  install: {
+    apple: 'On an iPhone: tap the browser\'s share button, then "Add to Home Screen".',
+    menu: 'In the browser menu (⋮) choose "Add to Home screen". Not there? Open the game in Chrome.',
+  },
+  play: 'Start throwing',
+  market: 'Awnings shield whoever is under them. Bounce an egg off one for a double score.',
+  harder: 'The street heats up!',
+  trickHit: 'Trick ×2',
+  freeShout: 'Free eggs!',
+  fromStart: 'Start over',
+  again: 'Play again',
+  flight: {
+    bird: 'Pigeons! Easy points, but they block eggs',
+    drone: 'Police drone! Drop it before it calls a cop',
+    plane: 'Delivery plane! Hit it for unlimited eggs',
+  },
+  filmed: 'The drone called the police!',
+  gift: 'Delivery! Unlimited eggs',
+  freeEggs: 'Unlimited eggs',
+  police: 'The police are coming!',
+  caught: { police: 'The police got you', suit: 'The suit got you' },
+  record: 'New record!',
+  best: (n) => `Your record: ${n}`,
+  toBest: (n) => (n > 0 ? `${n} to the record` : 'Level with the record!'),
+  close: 'The record is close!',
+  missed: (n, best) => (n > 0 ? `${n} points short of your record (${best})` : `Level with your record (${best})`),
+  share: 'Share and challenge',
+  copied: 'Copied, ready to paste',
+  shareText: (score, world, floor) => `${score} points in Eggs from the Balcony! ${world === 'market' ? 'The market' : 'The street'}, floor ${floor}. Who can beat me on the same street?`,
+  duel: {
+    dare: ({ score, world, easy }) => `Beat ${score} points ${world === 'market' ? 'in the market' : 'on the street'}${easy ? ' (accessible mode)' : ''}`,
+    toBeat: (n) => (n > 0 ? `${n} to win` : n === 0 ? 'Tied! One more hit' : 'Winning the duel!'),
+    ahead: 'You passed your friend!',
+    close: 'Victory is close!',
+    title: { won: 'You won the duel!', tie: 'The duel is a tie!', lost: 'Your friend wins this one' },
+    detail: { won: (gap, theirs) => `${gap} points over ${theirs}`, tie: (gap, theirs) => `Exactly ${theirs}`, lost: (gap, theirs) => `${gap} points short of ${theirs}` },
+    share: {
+      won: (mine, theirs) => `I beat you at Eggs from the Balcony! ${mine} to ${theirs}. Same street, your turn!`,
+      tie: (mine) => `A tie at Eggs from the Balcony! I got ${mine} too. Who breaks it?`,
+      lost: (mine, theirs) => `I got ${mine} against ${theirs} in Eggs from the Balcony. Can you beat it?`,
+    },
+  },
+  daily: {
+    name: { wind: 'Strong wind', grannies: 'Granny day', suits: 'Business day', rain: 'Rain', birds: 'Pigeon invasion', parcels: 'Delivery day', rush: 'Rush hour', night: 'Night' },
+    icon: HE.daily.icon,
+    how: {
+      wind: (t) => `Eggs drift ${t.wind > 0 ? 'right' : 'left'}.`,
+      grannies: () => 'Umbrellas everywhere.',
+      suits: () => 'Everybody is angry today.',
+      rain: () => 'Even walkers have umbrellas.',
+      birds: () => 'Pigeons from the start.',
+      parcels: () => 'More delivery planes.',
+      rush: () => 'A full street in a hurry.',
+      night: () => 'Harder to spot you, more patrols.',
+    },
+    today: (d) => `Today: ${EN.daily.name[d.twist.name]}. ${EN.daily.how[d.twist.name](d.twist)}`,
+    left: (n) => (n === 1 ? '1 try left' : `${n} tries left`),
+    tomorrow: (d) => `Tomorrow: ${EN.daily.name[d.twist.name]}`,
+    done: 'Done for today!',
+    best: (n) => `Today's best: ${n}`,
+    record: "Today's best!",
+    days: (n) => `${n} days this month`,
+    again: (nth, all) => `Try ${nth} of ${all}`,
+    usual: 'Usual street',
+    friend: (n) => `Beat your friend: ${n}`,
+    toFriend: (n) => (n > 0 ? `${n} to pass your friend` : 'Level with your friend!'),
+    passed: 'You passed your friend!',
+    short: (n) => (n > 0 ? `${n} points short` : 'Exactly the same score'),
+    card: (d, s) => `Eggs from the Balcony, daily street ${d.number}\n${EN.daily.icon[d.twist.name]} ${EN.daily.name[d.twist.name]}${s.easy ? ' (accessible mode)' : ''}\n${'🥚'.repeat(Math.min(12, s.level))}${s.who === 'suit' ? '💼' : s.who ? '👮' : ''} ${s.best} points\nWho can beat me today?`,
+  },
+  easy: (on) => `Accessible mode: ${on ? 'on' : 'off'}`,
+  sound: (on) => `Sound: ${on ? 'on' : 'off'}`,
+  stats: (on) => `Anonymous data: ${on ? 'on' : 'off'}`,
+  meters: (n) => `${n} m`,
+};
+
+export const english = globalThis.document?.documentElement.lang === 'en';
+export const T = english ? EN : HE;

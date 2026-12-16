@@ -7,6 +7,8 @@ import { createScenery } from './src/scenery.js';
 import { createCast } from './src/cast.js';
 import { createFlyers } from './src/flyers.js';
 import { W, HAND_Y, WALL, VERSUS, handYOf } from './rules.js';
+import { T } from './src/strings.js';
+import { U } from './strings.js';
 
 const GROUND = 74;
 const HEAD = 84;
@@ -106,7 +108,7 @@ export function createRenderer(canvas) {
       burst(e.x, e.y);
       ring(e.x, e.y);
       text(e.x, e.y + 44, `+${e.points}`, YOLK, e.combo ? 40 : 30);
-      if (e.combo) text(e.x, e.y + 92, 'ביחד ×2', '#ff9ad5', 30);
+      if (e.combo) text(e.x, e.y + 92, U.street.together, '#ff9ad5', 30);
       else if (e.stopped) text(e.x, e.y + 88, `+${RULES.callStopBonus} ☎`, '#7ee0a1', 27);
       if (!calm.matches) shake = e.last || e.combo ? 9 : 4;
     }
@@ -118,17 +120,17 @@ export function createRenderer(canvas) {
       text(e.x, Math.min(e.y, 330) + 30, `+${e.points}`, YOLK, 32);
       if (!calm.matches) shake = e.kind === 'bird' ? 3 : 8;
     }
-    if (e.type === 'gift') for (const [seat, x] of [WORLD.handX, W - WORLD.handX].entries()) if (!g.vs || seat === e.seat) text(x, handYOf(g.players[seat]) + 20, 'ביצים חופשי!', '#7ee0a1', 34);
+    if (e.type === 'gift') for (const [seat, x] of [WORLD.handX, W - WORLD.handX].entries()) if (!g.vs || seat === e.seat) text(x, handYOf(g.players[seat]) + 20, T.freeShout, '#7ee0a1', 34);
     if (e.type === 'face') {
       burst(e.x, e.y, 16);
       if (e.points) {
         ring(e.x, e.y);
-        text(clamp(e.x, 190, W - 190), e.y + 60, `בול! +${e.points}`, YOLK, 40);
+        text(clamp(e.x, 190, W - 190), e.y + 60, U.street.face(e.points), YOLK, 40);
         if (!calm.matches) shake = e.seat ? 13 : 7;
       }
     }
     if (e.type === 'save') {
-      text(clamp(e.x, 190, W - 190), 270, `הצלה! +${e.points}`, '#7ee0a1', 40);
+      text(clamp(e.x, 190, W - 190), 270, U.street.save(e.points), '#7ee0a1', 40);
       ring(e.x, e.y);
       if (!calm.matches) shake = 11;
     }
@@ -233,7 +235,7 @@ export function createRenderer(canvas) {
       const tx = W - WALL;
       pen.line('#ff4d4d', 5, () => c.arc(tx, y, 30 + hop * 0.6, 0, 7));
       pen.line('#fff', 4, () => c.arc(tx, y, 17, 0, 7));
-      pen.label('הצילו!', W - 250, -HAND_Y - 92 - hop, 40, '#ff4d4d');
+      pen.label(U.street.help, W - 250, -HAND_Y - 92 - hop, 40, '#ff4d4d');
     } else pen.label('!', x + 60, rows[0] - 12 - hop, 52, '#ff4d4d');
   }
 

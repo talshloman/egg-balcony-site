@@ -57,7 +57,7 @@ const stats = createAnalytics({
   protocol: () => location.protocol,
   hostname: () => location.hostname,
   enabled: () => saved.stats,
-  lang: () => 'he',
+  lang: () => document.documentElement.lang,
   screen: () => `${window.screen.width}x${window.screen.height}`,
 });
 
@@ -214,7 +214,7 @@ function usualGame() {
 function pause() {
   input.cancel();
   $('btn-restart').hidden = !!round && triesLeft() <= 0;
-  $('btn-restart').textContent = round ? T.daily.again(Math.min(TRIES, state().tries + 1), TRIES) : 'מהתחלה';
+  $('btn-restart').textContent = round ? T.daily.again(Math.min(TRIES, state().tries + 1), TRIES) : T.fromStart;
   show('pause');
 }
 function resume() {
@@ -240,7 +240,7 @@ function finish() {
   $('over-calls').textContent = s.callsStopped;
   $('btn-share').textContent = T.share;
   $('btn-share').hidden = !(round ? state().best : game.score) || !canShare();
-  $('btn-again').textContent = !round ? 'עוד סיבוב' : triesLeft() ? T.daily.again(state().tries + 1, TRIES) : T.daily.usual;
+  $('btn-again').textContent = !round ? T.again : triesLeft() ? T.daily.again(state().tries + 1, TRIES) : T.daily.usual;
   $('over').querySelector('[data-solo]').hidden = !(duel || (round && triesLeft()));
   $('btn-daily').hidden = !offerDaily || !!duel || !!round || !triesLeft();
   show('over');
@@ -426,7 +426,10 @@ function liveStreet(dt) {
   game.events.length = 0;
 }
 
+let resized = false;
 function frame(now) {
+  if (resized) renderer.resize(); // just before drawing, so turning the phone shows no empty picture
+  resized = false;
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
   last = now;
   if (screen === 'start' && !calm.matches) liveStreet(dt);
@@ -460,6 +463,7 @@ $('btn-daily').addEventListener('click', () => {
 });
 for (const b of document.querySelectorAll('[data-solo]')) b.addEventListener('click', usualGame);
 addEventListener('hashchange', () => location.reload()); // another challenge opened in this tab
+for (const a of document.querySelectorAll('a[hreflang]')) a.addEventListener('click', () => (a.hash = location.hash)); // a friend's link keeps working in the other language
 $('btn-resume').addEventListener('click', resume);
 $('btn-pause').addEventListener('click', pause);
 $('btn-up').addEventListener('click', () => run('up'));
@@ -494,7 +498,7 @@ document.addEventListener('visibilitychange', () => {
 // The frame around the street shows keyboard players where the focus is.
 addEventListener('keydown', () => document.documentElement.classList.add('kb'));
 addEventListener('pointerdown', () => document.documentElement.classList.remove('kb'));
-new ResizeObserver(() => renderer.resize()).observe(canvas);
+new ResizeObserver(() => (resized = true)).observe(canvas);
 
 keepOffline(() => screen === 'start');
 // Playing together needs a connection; everything else here does not.

@@ -1,0 +1,36 @@
+{
+ "name": "Eggs from the Balcony",
+ "short_name": "Egg Balcony",
+ "description": "Throw eggs from your balcony, stop calls to the police and slide down a rope before the cop gets upstairs. Free in the browser, alone or with a friend.",
+ "lang": "en",
+ "dir": "ltr",
+ "id": "/egg-balcony-site/play.html",
+ "start_url": "./play.html",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#5cbfe0",
+ "theme_color": "#5cbfe0",
+ "categories": [
+  "games",
+  "entertainment"
+ ],
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

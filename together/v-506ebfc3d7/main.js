@@ -7,6 +7,8 @@ import { createTogether, createBot, NEIGHBOUR, RIVAL, VERSUS, step, coast, throw
 import { throwSpeed } from './src/engine.js';
 import { createRenderer, mirror, mirrorEvent } from './render.js';
 import { connect, newCode, CODE } from './net.js';
+import { T } from './src/strings.js';
+import { U } from './strings.js';
 import { snapshotOk, throwOk, floorOk, timeOk } from './trust.js';
 
 const $ = (id) => document.getElementById(id);
@@ -64,7 +66,7 @@ function begin(seed) {
   renderer.reset();
   if (mode === 'bot') bot = createBot(1, { ...(versus ? RIVAL : NEIGHBOUR), seed });
   show('play');
-  if (versus) toast('ביצה או שוטר בדרך אליך? הכפתור "לברוח" משמאל');
+  if (versus) toast(U.toast.start);
 }
 
 // ---------- two players ----------
@@ -75,7 +77,7 @@ function join(code) {
   here = gone = want = asked = false;
   g = createTogether(1, versus);
   $('link').value = linkOf(code);
-  waiting('מתחברים...', '', false);
+  waiting(U.wait.connecting, false);
   line = connect(SERVER + code, {
     seat(i, both) {
       if (seat !== i && g.time > 0) g = createTogether(1, versus); // somebody else runs the game now
@@ -86,26 +88,26 @@ function join(code) {
         if (want) asking();
       }
       else if (g.time > 0) peer(false);
-      else waiting('מחכים לחבר/ה', 'שלחו את הקישור והשאירו את המסך הזה פתוח. המשחק יתחיל לבד.', true);
+      else waiting(U.wait.friend, true);
     },
     peer,
     message,
     expecting: () => here && !gone,
-    full: () => waiting('המשחק מלא', 'כבר יש שני שחקנים בקישור הזה.', false, false),
+    full: () => waiting(U.wait.full, false, false),
     lost() {
       want = false;
-      waiting('אין חיבור', 'לא הצלחנו להתחבר. בדקו את האינטרנט ונסו שוב עוד מעט.', false, false);
+      waiting(U.wait.offline, false, false);
     },
   }, LAG);
 }
 const canShare = () => matchMedia('(pointer: coarse)').matches && !!navigator.share;
-function waiting(title, text, invite, busy = true) {
+function waiting([title, text], invite, busy = true) {
   $('wait-title').textContent = title;
   $('wait-text').textContent = text;
   for (const id of ['link', 'btn-copy']) $(id).hidden = !invite;
   $('loader').hidden = !busy;
-  $('btn-leave').textContent = want ? 'ביטול' : 'חזרה';
-  $('btn-copy').textContent = canShare() ? 'לשלוח את ההזמנה' : 'להעתיק קישור';
+  $('btn-leave').textContent = want ? U.cancel : U.back;
+  $('btn-copy').textContent = canShare() ? U.send : U.copy;
   show('wait');
 }
 function presence(on) {
@@ -114,12 +116,12 @@ function presence(on) {
   note();
 }
 // ---------- another round: one asks, the other says yes or no ----------
-const who = () => (versus ? 'היריב' : 'החבר');
+const who = () => U.who(versus);
 function note(text) {
   $('over-note').hidden = mode !== 'net';
   $('over-note').classList.toggle('asked', asked);
-  $('over-note').textContent = text ?? (asked ? `${who()} רוצה עוד סיבוב!` : here && !gone ? `${who()} עדיין כאן` : `${who()} יצא לרגע`);
-  $('btn-again').textContent = asked ? 'יאללה!' : 'עוד סיבוב';
+  $('over-note').textContent = text ?? (asked ? U.wants : here && !gone ? U.here : U.gone)(who());
+  $('btn-again').textContent = asked ? U.go : U.again;
   $('btn-no').hidden = !asked;
   $('btn-home').hidden = asked;
 }
@@ -136,13 +138,13 @@ function ask() {
   asking();
 }
 function asking() {
-  if (here && !gone) waiting(versus ? 'מחכים לתשובה של היריב' : 'מחכים לתשובה של החבר/ה', 'הסיבוב יתחיל ברגע שיגיע אישור.', false);
-  else waiting(versus ? 'מחכים שהיריב יחזור' : 'מחכים לחבר/ה', 'הבקשה תישלח ברגע החזרה. נסגר שם המשחק? אותו קישור עדיין עובד.', true);
+  if (here && !gone) waiting(U.wait.answer(versus), false);
+  else waiting(U.wait.back(versus), true);
 }
 // Back to the results: I changed my mind, or the answer was no.
 function results(text) {
   want = false;
-  if (!g.over) return waiting(text, 'אפשר להישאר כאן. אם תגיע בקשה לסיבוב, הוא יתחיל לבד.', false, false); // nothing played here yet
+  if (!g.over) return waiting([text, U.wait.stay], false, false); // nothing played here yet
   show('over');
   note(text);
 }
@@ -158,8 +160,8 @@ function peer(on, ours) {
   if (!on) {
     if (want) return asking();
     if ((screen !== 'play' && !(screen === 'wait' && g.time > 0))) return;
-    if (ours) waiting('החיבור נפל', 'מתחברים מחדש...', false);
-    else waiting('החבר התנתק', 'המשחק עצר ומחכה שהוא יחזור. אפשר לשלוח לו שוב את הקישור.', true);
+    if (ours) waiting(U.wait.fell, false);
+    else waiting(U.wait.left, true);
     return;
   }
   line.send({ k: 'version', v: VERSION });
@@ -179,7 +181,7 @@ function message(m) {
     if (m.v === VERSION) return;
     line.close();
     here = want = false;
-    return waiting('הגרסאות לא זהות', 'יצא עדכון למשחק. רעננו את הדף בשני המכשירים, והמשחק ימשיך באותו קישור.', false, false);
+    return waiting(U.wait.versions, false, false);
   }
   // The other phone went to another app: nobody plays against an empty balcony.
   if (m.k === 'away') {
@@ -189,7 +191,7 @@ function message(m) {
       return asking();
     }
     note();
-    if (m.on && screen !== 'over') waiting('החבר יצא לרגע', 'המשחק עצר ויחזור יחד איתו.', false);
+    if (m.on && screen !== 'over') waiting(U.wait.away, false);
     else if (!m.on && screen === 'wait' && g.time > 0) show('play');
     return;
   }
@@ -198,7 +200,7 @@ function message(m) {
     asked = false;
     return note();
   }
-  if (m.k === 'no') return want && results(`${who()} לא רוצה עוד סיבוב עכשיו`);
+  if (m.k === 'no') return want && results(U.refused(who()));
   if (seat === 0) {
     if (m.k === 'hi') {
       if (!g.time) return m.again || m.mid ? begin(newSeed()) : ask(); // I came back, they are still looking at the results
@@ -298,38 +300,35 @@ function handle(e) {
   if (e.type !== 'over') audio.play(sound);
   if (e.type === 'hit' && e.combo) audio.play('trick');
   if (g.vs) return handleVersus(e);
-  if (e.type === 'save') toast(e.seat ? 'החבר הציל אותך!' : 'הצלת את החבר!');
-  if (e.type === 'flight' && e.kind === 'drone') {
-    toast(e.seat ? 'רחפן משטרה בדרך אל החבר! הפילו אותו' : 'רחפן משטרה בדרך אליך! הפילו אותו');
-  }
-  if (e.type === 'filmed') toast('הרחפן הזעיק שוטרים!');
-  if (e.type === 'gift') toast('משלוח! ביצים בלי הגבלה לשניכם');
-  if (e.type === 'caught') toast(e.seat ? 'תפסו את החבר! להחזיק 8 שניות' : 'תפסו אותך! החבר מחזיק לבד');
-  if (e.type === 'back') toast(e.seat ? 'החבר חזר!' : 'חזרת למרפסת!');
-  if (e.type === 'level') toast(`שלב ${e.level}! נהיה חם ברחוב`);
+  if (e.type === 'save') toast(U.toast.save[e.seat ? 1 : 0]);
+  if (e.type === 'flight' && e.kind === 'drone') toast(U.toast.drone[e.seat ? 1 : 0]);
+  if (e.type === 'filmed') toast(U.toast.filmed);
+  if (e.type === 'gift') toast(U.toast.gift);
+  if (e.type === 'caught') toast(U.toast.caught[e.seat ? 1 : 0]);
+  if (e.type === 'back') toast(U.toast.back[e.seat ? 1 : 0]);
+  if (e.type === 'level') toast(U.toast.level(e.level));
   if (e.type === 'over') finish();
 }
 function handleVersus(e) {
-  if (e.type === 'enter' && !e.seat) toast('עולים אליך! לברוח לקומה אחרת!');
-  if (e.type === 'fooled' && !e.seat) toast('ברחת! מחפשים אותך בקומה הלא נכונה');
-  if (e.type === 'flight' && e.kind === 'drone' && !e.seat) toast('רחפן משטרה בדרך אליך! הפילו אותו');
-  if (e.type === 'filmed' && !e.seat) toast('הרחפן הזעיק שוטרים!');
-  if (e.type === 'gift') toast(e.seat ? 'היריב קיבל ביצים בלי הגבלה' : 'משלוח! ביצים בלי הגבלה');
-  if (e.type === 'caught') toast(e.seat ? 'תפסו את היריב! זה הזמן לצבור' : `תפסו אותך! חוזרים בעוד ${VERSUS.away} שניות`);
-  if (e.type === 'back' && !e.seat) toast('חזרת למרפסת!');
-  if (e.type === 'face' && e.points) toast(e.seat ? 'חטפת ביצה בפנים!' : 'ביצה בפנים של היריב!');
-  if (e.type === 'hurry') toast(`${VERSUS.hurry} שניות אחרונות!`);
+  if (e.type === 'enter' && !e.seat) toast(U.toast.enter);
+  if (e.type === 'fooled' && !e.seat) toast(U.toast.fooled);
+  if (e.type === 'flight' && e.kind === 'drone' && !e.seat) toast(U.toast.drone[0]);
+  if (e.type === 'filmed' && !e.seat) toast(U.toast.filmed);
+  if (e.type === 'gift') toast(U.toast.mine[e.seat ? 1 : 0]);
+  if (e.type === 'caught') toast(e.seat ? U.toast.rivalOut : U.toast.out(VERSUS.away));
+  if (e.type === 'back' && !e.seat) toast(U.toast.back[0]);
+  if (e.type === 'face' && e.points) toast(U.toast.face[e.seat ? 1 : 0]);
+  if (e.type === 'hurry') toast(U.toast.hurry(VERSUS.hurry));
   if (e.type === 'over') finish();
 }
 function finish() {
   const [me, other] = view().players;
   const lead = me.points - other.points;
-  const facts = g.vs
-    ? [['היריב', other.points], ['ביצים בפנים', me.faces], ['תפסו אותך', me.caught]]
-    : [['הצלת את החבר', me.saves], ['החבר הציל אותך', other.saves], ['פגיעות ביחד', g.combos]];
-  $('over-title').textContent = !g.vs ? 'תפסו את שניכם' : lead > 0 ? 'ניצחת!' : lead < 0 ? 'היריב ניצח' : 'תיקו!';
+  const names = g.vs ? U.facts.vs : U.facts.room;
+  const facts = g.vs ? [other.points, me.faces, me.caught] : [me.saves, other.saves, g.combos];
+  $('over-title').textContent = !g.vs ? U.end.room : lead > 0 ? U.end.won : lead < 0 ? U.end.lost : U.end.tie;
   $('over-score').textContent = g.vs ? me.points : g.score;
-  [...document.querySelectorAll('#over dl > div')].forEach((row, i) => [row.children[0].textContent, row.children[1].textContent] = facts[i]);
+  [...document.querySelectorAll('#over dl > div')].forEach((row, i) => [row.children[0].textContent, row.children[1].textContent] = [names[i], facts[i]]);
   input.cancel();
   note();
   show('over');
@@ -359,7 +358,7 @@ function hud(me) {
     const now = Math.sign(mine - theirs);
     $('duel').dataset.lead = now;
     if (now && now !== lead) {
-      if (lead && toastT <= 0) toast(now > 0 ? 'עברת את היריב!' : 'היריב עבר אותך!');
+      if (lead && toastT <= 0) toast(now > 0 ? U.toast.ahead : U.toast.behind);
       lead = now;
     }
     put('dodge-way', me.floor ? '▼' : '▲');
@@ -367,16 +366,16 @@ function hud(me) {
     const danger = !(me.move > 0) && !(me.out > 0) && (egg || hunted(view(), 0));
     if (egg && danger && hints > 0 && toastT <= 0) {
       hints -= 1;
-      toast('ביצה בדרך אליך! לברוח!');
+      toast(U.toast.egg);
     }
     $('btn-dodge').disabled = me.out > 0;
     $('btn-dodge').classList.toggle('now', danger);
     return carton(me);
   }
   put('score', g.score);
-  put('level', `שלב ${g.level}`);
+  put('level', U.level(g.level));
   const left = Math.max(1, g.rules.quota - g.levelHits);
-  put('goal', left === 1 ? 'עוד פגיעה אחת' : `עוד ${left} פגיעות ביחד`);
+  put('goal', U.goal(left));
   $('progress').style.transform = `scaleX(${Math.min(1, g.levelHits / g.rules.quota)})`;
   carton(me);
 }
@@ -384,19 +383,22 @@ function hud(me) {
 function rescue(v) {
   if (v.vs || screen !== 'play' || v.players[0].out > 0) return '';
   const at = (seat) => v.people.some((p) => p.state === 'inside' && p.target === seat);
-  if (at(1)) return 'עולים אל החבר! זרקו על העיגול!';
+  if (at(1)) return U.sign.friend;
   if (!at(0)) return '';
-  return v.players[1].out > 0 ? 'עולים אליך, והחבר עוד לא חזר!' : 'עולים אליך! רק החבר יכול להציל';
+  return v.players[1].out > 0 ? U.sign.alone : U.sign.me;
 }
 function carton(me) {
   $('carton').classList.toggle('free', me.free > 0);
-  const label = me.free > 0 ? 'ביצים בלי הגבלה' : me.reload > 0 ? 'פותח תבנית חדשה' : `נשארו ${me.eggsLeft} ביצים. לחיצה פותחת תבנית חדשה`;
+  const label = me.free > 0 ? T.freeEggs : me.reload > 0 ? T.reloading : T.eggs(me.eggsLeft);
   if ($('carton').getAttribute('aria-label') !== label) $('carton').setAttribute('aria-label', label);
   [...$('carton').children].forEach((el, i) => el.classList.toggle('used', i >= me.eggsLeft));
   $('carton').classList.toggle('loading', me.reload > 0);
 }
 
+let resized = false;
 function frame(now) {
+  if (resized) renderer.resize(); // just before drawing, so turning the phone shows no empty picture
+  resized = false;
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
   last = now;
   if (held && !(g.players[seat].move > 0)) {
@@ -443,7 +445,7 @@ function home() {
   g = createTogether(1, versus);
   $('btn-back').hidden = !room;
   $('btn-invite').classList.toggle('primary', !room);
-  $('btn-invite').textContent = room ? 'להזמין מישהו אחר' : 'להזמין חבר/ה';
+  $('btn-invite').textContent = room ? U.inviteOther : U.invite;
   $('start').querySelector('.links').hidden = !!room;
   show('start');
 }
@@ -477,13 +479,13 @@ document.addEventListener('visibilitychange', () => here && line?.send({ k: 'awa
 canvas.addEventListener('pointerup', () => screen === 'play' && fillPhone()); // whoever invited has not tapped since the friend came
 $('btn-copy').addEventListener('click', async () => {
   try {
-    if (canShare()) return await navigator.share({ text: versus ? 'אני מאתגר אותך לקרב ביצים! שתי דקות, אני במרפסת ממול.' : 'בואו נזרוק ביצים ביחד! אני במרפסת ממול.', url: $('link').value });
+    if (canShare()) return await navigator.share({ text: U.shareText(versus), url: $('link').value });
   } catch (e) {
     if (e.name === 'AbortError') return;
   }
   try {
     await navigator.clipboard.writeText($('link').value);
-    $('btn-copy').textContent = 'הועתק';
+    $('btn-copy').textContent = U.copied;
   } catch {
     $('link').select();
   }
@@ -501,7 +503,7 @@ $('btn-no').addEventListener('click', () => {
 $('btn-home').addEventListener('click', home);
 $('btn-again').addEventListener('click', again);
 setInterval(() => here && line?.send({ k: 'ping', at: performance.now() }), 3000);
-new ResizeObserver(() => renderer.resize()).observe(canvas);
+new ResizeObserver(() => (resized = true)).observe(canvas);
 renderer.resize();
 for (const id of ['btn-invite', 'btn-bot', 'btn-join']) $(id).disabled = false; // a tap before this point would be lost
 show('start');
@@ -516,6 +518,7 @@ const invitation = CODE.exec(location.hash);
 setVersus(invitation ? invitation[1] === 'vs' : document.querySelector('[name=way]:checked').value === 'vs');
 if (invitation) show('join');
 addEventListener('hashchange', () => location.reload()); // another invitation opened in this tab
+for (const a of document.querySelectorAll('a[hreflang]')) a.addEventListener('click', () => (a.hash = location.hash)); // an invitation keeps working in the other language
 requestAnimationFrame(frame);
 
 // For the checks on this computer only.

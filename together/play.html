@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src wss://rooms.egg-balcony.workers.dev; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5cbfe0">
+<title>Neighbours: Eggs from the Balcony for two</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="v-506ebfc3d7/base.css">
+<link rel="modulepreload" href="v-506ebfc3d7/main.js">
+<link rel="modulepreload" href="v-506ebfc3d7/net.js">
+<link rel="modulepreload" href="v-506ebfc3d7/render.js">
+<link rel="modulepreload" href="v-506ebfc3d7/rules.js">
+<link rel="modulepreload" href="v-506ebfc3d7/strings.js">
+<link rel="modulepreload" href="v-506ebfc3d7/trust.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/compat.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/config.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/input.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/audio.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/fullscreen.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/engine.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/air.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/strings.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/pen.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/scenery.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/cast.js">
+<link rel="modulepreload" href="v-506ebfc3d7/src/flyers.js">
+<link rel="stylesheet" href="v-506ebfc3d7/style.css">
+</head>
+<body>
+<canvas id="street" tabindex="0" role="application" aria-label="The street between the two balconies. Arrows aim, Space throws, R opens a new carton."></canvas>
+<div id="hud" role="region" aria-label="Score and eggs" hidden>
+  <button type="button" id="carton"></button>
+  <div class="box" id="box">
+    <strong id="score">0</strong>
+    <span id="level"></span>
+    <span id="goal"></span>
+    <div class="bar"><div id="progress"></div></div>
+    <div id="duel" hidden>
+      <p class="me"><small>Me</small><b id="mine">0</b></p>
+      <p id="clock"></p>
+      <p class="rival"><small>Rival</small><b id="theirs">0</b></p>
+      <div class="pull"><div id="tug"></div></div>
+    </div>
+  </div>
+  <p id="sign" role="status"></p>
+</div>
+<button type="button" id="btn-dodge" aria-keyshortcuts="W S" hidden><b id="dodge-way" aria-hidden="true"></b>Escape</button>
+<p id="toast" role="status"></p>
+<main>
+  <section id="start" class="panel" aria-labelledby="start-title">
+    <h1 id="start-title">Neighbours</h1>
+    <ul data-way="vs" hidden>
+      <li>Two minutes. The higher score wins.</li>
+      <li>An egg in your rival's face is worth 50 points.</li>
+      <li>Egg or cop on the way? "Escape" changes floors (W or S on a keyboard). Get caught and you are out for 5 seconds.</li>
+      <li>Hit the plane for unlimited eggs, only for you.</li>
+    </ul>
+    <ul data-way="room">
+      <li>You are on the left, your friend on the right. One shared score.</li>
+      <li>Somebody going up to your friend? Only you can save them: hit the red circle.</li>
+      <li>Both hit the same person? Double points.</li>
+      <li>Drop the police drone before it calls the cops. Hit the plane for unlimited eggs for both of you.</li>
+    </ul>
+    <div class="launch">
+      <fieldset>
+        <legend>How do you play?</legend>
+        <label><input type="radio" name="way" value="room" checked><span>Together</span></label>
+        <label><input type="radio" name="way" value="vs"><span>Versus</span></label>
+      </fieldset>
+      <button type="button" id="btn-back" class="primary" hidden>Same friend again</button>
+      <button type="button" id="btn-invite" class="primary" disabled>Invite a friend</button>
+      <button type="button" id="btn-bot" disabled>Play with the computer</button>
+      <div class="row links"><a href="../play.html">Usual game</a><a href="../privacy.html#en">Privacy</a><a href="./" lang="he" hreflang="he">עברית</a></div>
+    </div>
+  </section>
+  <section id="wait" class="panel" aria-labelledby="wait-title" hidden>
+    <h2 id="wait-title" role="status"></h2>
+    <p id="wait-text"></p>
+    <div id="loader" aria-hidden="true"><i></i><i></i><i></i></div>
+    <input id="link" readonly dir="ltr" aria-label="Invitation link">
+    <div class="actions">
+      <button type="button" id="btn-copy" class="primary">Copy link</button>
+      <button type="button" id="btn-leave">Back</button>
+    </div>
+  </section>
+  <section id="join" class="panel" aria-labelledby="join-title" hidden>
+    <h1 id="join-title"><span data-way="room">You are invited to team up</span><span data-way="vs" hidden>You are invited to an egg fight</span></h1>
+    <ul data-way="vs" hidden>
+      <li>You are on the left. Two minutes, the higher score wins.</li>
+      <li>Drag back and let go. An egg in your rival's face: 50 points.</li>
+      <li>Egg or cop on the way? "Escape" changes floors.</li>
+      <li>Get caught and you are out for 5 seconds.</li>
+    </ul>
+    <ul data-way="room">
+      <li>You are on the left, your friend on the right. One shared score.</li>
+      <li>Drag back and let go to throw.</li>
+      <li>Somebody going up to your friend? Only you can save them: hit the red circle.</li>
+    </ul>
+    <button type="button" id="btn-join" class="primary" disabled>Let's play</button>
+    <div class="row links"><a href="../privacy.html#en">Privacy</a><a href="./" lang="he" hreflang="he">עברית</a></div>
+  </section>
+  <section id="over" class="panel" role="dialog" aria-modal="true" aria-labelledby="over-title" hidden>
+    <h2 id="over-title"></h2>
+    <p class="big" id="over-score"></p>
+    <dl>
+      <div><dt></dt><dd></dd></div>
+      <div><dt></dt><dd></dd></div>
+      <div><dt></dt><dd></dd></div>
+    </dl>
+    <p id="over-note" role="status" hidden></p>
+    <div class="actions">
+      <button type="button" id="btn-again" class="primary">Play again</button>
+      <button type="button" id="btn-no" hidden>Not now</button>
+      <button type="button" id="btn-home">Leave</button>
+    </div>
+  </section>
+</main>
+<script type="module" src="v-506ebfc3d7/main.js"></script>
+</body>
+</html>
