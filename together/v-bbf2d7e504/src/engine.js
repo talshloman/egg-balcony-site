@@ -1,6 +1,6 @@
 // Game rules only: no DOM, no drawing, no clock. Same seed + same inputs = same game.
 import { WORLD, WORLDS, RULES, PEOPLE, AIR, rulesFor } from './config.js';
-import { airY, touchesAir, nextFlight, flightGap, makeFlight, follow, glide, tickDrone, popped, giveEggs } from './air.js';
+import { airY, touchesAir, nextFlight, flightGap, makeFlight, follow, glide, tickDrone, popped, giveEggs, spill } from './air.js';
 
 export function random(seed) {
   let a = seed >>> 0;
@@ -308,6 +308,7 @@ function pop(g, a, e) {
   }
   if (a.type === 'plane') {
     giveEggs(g);
+    g.eggs.push(...spill(a, WORLD.handX + 120, viewWidth(g) - 30, hand(g).y));
     g.stats.planes += 1;
     emit(g, 'gift');
   }
@@ -359,8 +360,8 @@ function moveEgg(g, e, dt) {
     }
     if (e.y <= 0) {
       e.gone = true;
-      emit(g, 'miss', { x: e.x });
-      witness(g, e.x, null);
+      emit(g, 'miss', { x: e.x, gift: !!e.gift });
+      if (!e.gift) witness(g, e.x, null); // nobody blames us for the plane's load
       return;
     }
   }
@@ -377,12 +378,13 @@ function touches(e, p) {
 }
 
 function award(g, p, e, base) {
-  const mult = multiplier(p.x) * (e.bounced ? RULES.trick : 1);
+  const mult = e.gift ? 1 : multiplier(p.x) * (e.bounced ? RULES.trick : 1);
   const points = base * mult;
   if (e.bounced) g.stats.tricks += 1;
   g.score += points;
   g.levelHits += 1;
   g.quiet = 0;
+  if (e.gift) return { points, mult }; // not our aim
   g.stats.hits += 1;
   g.stats.farthest = Math.max(g.stats.farthest, Math.round(p.x - WORLD.handX));
   return { points, mult };
@@ -393,9 +395,9 @@ function hit(g, p, e) {
   const at = { x: p.x, y: e.y, who: p.type, id: p.id, from: Math.sign(e.vx) || 1, trick: !!e.bounced };
   if (p.umbrella) {
     p.umbrella = false;
-    g.stats.blocked += 1;
+    if (!e.gift) g.stats.blocked += 1;
     emit(g, 'block', at);
-    witness(g, p.x, null);
+    if (!e.gift) witness(g, p.x, null);
     return;
   }
   p.hits += 1;
@@ -412,7 +414,7 @@ function hit(g, p, e) {
       p.timer = RULES.policeSlip;
     }
     emit(g, 'hit', { ...at, ...won, last });
-  } else if (p.type === 'suit' && p.state !== 'angry') {
+  } else if (p.type === 'suit' && p.state !== 'angry' && !e.gift) { // a present makes nobody angry at us
     const stopped = stopCall(g, p);
     emit(g, 'hit', { ...at, ...award(g, p, e, def.points), stopped });
     p.state = 'angry';
@@ -426,7 +428,7 @@ function hit(g, p, e) {
     emit(g, 'hit', { ...at, ...won, stopped });
     flee(p);
   }
-  witness(g, p.x, p);
+  if (!e.gift) witness(g, p.x, p);
   checkLevel(g);
 }
 

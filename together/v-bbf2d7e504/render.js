@@ -7,7 +7,7 @@ import { createScenery } from './src/scenery.js';
 import { createCast } from './src/cast.js';
 import { createFlyers } from './src/flyers.js';
 import { W, HAND_Y, WALL, VERSUS, handYOf } from './rules.js';
-import { T } from './src/strings.js';
+import { T as words } from './src/strings.js'; // T is the drawing clock here
 import { U } from './strings.js';
 
 const GROUND = 74;
@@ -113,14 +113,14 @@ export function createRenderer(canvas) {
       if (!calm.matches) shake = e.last || e.combo ? 9 : 4;
     }
     if (e.type === 'block') burst(e.x, e.y, 6);
-    flyers.onEvent(e, [WORLD.handX, W - WORLD.handX].map((x, i) => ({ x, y: handYOf(g.players[i]) })), W);
+    flyers.onEvent(e);
     if (e.type === 'pop') {
       burst(e.x, e.y, 9);
       ring(e.x, e.y);
       text(e.x, Math.min(e.y, 330) + 30, `+${e.points}`, YOLK, 32);
       if (!calm.matches) shake = e.kind === 'bird' ? 3 : 8;
     }
-    if (e.type === 'gift') for (const [seat, x] of [WORLD.handX, W - WORLD.handX].entries()) if (!g.vs || seat === e.seat) text(x, handYOf(g.players[seat]) + 20, T.freeShout, '#7ee0a1', 34);
+    if (e.type === 'gift') for (const [seat, x] of [WORLD.handX, W - WORLD.handX].entries()) if (!g.vs || seat === e.seat) text(x, handYOf(g.players[seat]) + 20, words.freeShout, '#7ee0a1', 34);
     if (e.type === 'face') {
       burst(e.x, e.y, 16);
       if (e.points) {
@@ -152,7 +152,7 @@ export function createRenderer(canvas) {
     sprites.scale(s * dpr);
     if (!home) paintHome();
     const people = g.people.map((p) => ({ ...p, x: p.x + (p.off ?? 0) }));
-    const eye = g.eggs[0] ?? null;
+    const eye = g.eggs.find((e) => e.vx) ?? null; // the one somebody threw
 
     c.save();
     scenery.sky('street', w, h, s, T);

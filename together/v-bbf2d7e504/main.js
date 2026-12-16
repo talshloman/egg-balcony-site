@@ -297,7 +297,7 @@ function openCarton() {
 function handle(e) {
   renderer.onEvent(e, view());
   const sound = { save: 'record', wall: 'miss', caught: 'over', back: 'escape', dodge: 'escape', fooled: 'record', face: 'hit', hurry: 'record', flight: e.kind }[e.type] ?? e.type;
-  if (e.type !== 'over') audio.play(sound);
+  if (e.type !== 'over' && !(e.type === 'miss' && e.gift)) audio.play(sound);
   if (e.type === 'hit' && e.combo) audio.play('trick');
   if (g.vs) return handleVersus(e);
   if (e.type === 'save') toast(U.toast.save[e.seat ? 1 : 0]);

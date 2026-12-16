@@ -7,7 +7,7 @@ import { createScenery } from './scenery.js';
 import { createCast } from './cast.js';
 import { createFlyers } from './flyers.js';
 import { createWeather } from './weather.js';
-import { T } from './strings.js';
+import { T as words } from './strings.js'; // T is the drawing clock here
 
 const HEAD = 84; // room above the hand for the thrower's head
 const GROUND = 74; // world units of pavement and road below y=0
@@ -80,18 +80,18 @@ export function createRenderer(canvas) {
       burst(e.x, e.y);
       ring(e.x, e.y);
       text(e.x, e.y + 44, `+${e.points}`, YOLK, e.trick ? 40 : 30); // bonuses are already inside
-      if (e.trick) text(e.x, e.y + 92, T.trickHit, '#ff9ad5', 27);
+      if (e.trick) text(e.x, e.y + 92, words.trickHit, '#ff9ad5', 27);
       else if (e.stopped) text(e.x, e.y + 88, `+${RULES.callStopBonus} ☎`, '#7ee0a1', 27);
       if (!calm.matches) shake = e.last ? 9 : 4.5;
     }
-    if (g) flyers.onEvent(e, [hand(g)], view);
+    flyers.onEvent(e);
     if (e.type === 'pop') {
       burst(e.x, e.y, 9);
       ring(e.x, e.y);
       text(e.x, Math.min(e.y, hand(g).y - 15) + 30, `+${e.points}`, YOLK, 32);
       if (!calm.matches) shake = e.kind === 'bird' ? 3 : 8;
     }
-    if (e.type === 'gift') text(WORLD.handX + 90, hand(g).y + 20, T.freeShout, '#7ee0a1', 34);
+    if (e.type === 'gift') text(WORLD.handX + 90, hand(g).y + 20, words.freeShout, '#7ee0a1', 34);
     if (e.type === 'block') {
       burst(e.x, e.y, 5);
       fx.push({ kind: 'umbrella', x: e.x, y: e.y, vx: 130, vy: 300, spin: 6, rot: 0, t: 0, life: 1.2 });
@@ -140,7 +140,7 @@ export function createRenderer(canvas) {
     s = Math.min(w / view, h / (lift.x + HEAD + GROUND));
     const base = h - GROUND * s;
     sprites.scale(s * dpr);
-    const eye = g.eggs.length ? g.eggs[0] : null;
+    const eye = g.eggs.find((e) => !e.gift) ?? null;
 
     c.save();
     scenery.sky(g.world, w, h, s, T);

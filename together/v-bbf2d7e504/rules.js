@@ -1,7 +1,7 @@
 // "Neighbours": two balconies face each other over one street. Rules only: no
 // DOM, no drawing, no network. Seat 0 is on the left, seat 1 on the right.
 import { WORLD, RULES, PEOPLE, AIR, levelRules } from './src/config.js';
-import { airY, touchesAir, nextFlight, flightGap, makeFlight, glide, tickDrone, popped, giveEggs } from './src/air.js';
+import { airY, touchesAir, nextFlight, flightGap, makeFlight, glide, tickDrone, popped, giveEggs, spill } from './src/air.js';
 import { random, throwSpeed, angleTo } from './src/engine.js';
 
 export const W = 1400; // the whole street, from building to building
@@ -248,6 +248,7 @@ function hitAir(g, a, e) {
   if (a.type === 'drone') g.air = g.air.filter((o) => o !== a);
   if (a.type === 'plane') {
     for (const [seat, me] of g.players.entries()) if (!(me.out > 0) && (!g.vs || seat === e.owner)) giveEggs(me);
+    g.eggs.push(...spill(a, 330, W - 330, HAND_Y).map((s) => ({ ...s, owner: e.owner, n: 0 })));
     emit(g, 'gift', { seat: e.owner });
   }
   win(g, e.owner, points);
@@ -276,8 +277,8 @@ function moveEgg(g, e, dt) {
     if (p) return hit(g, p, e);
     if (e.y <= 0) {
       e.gone = true;
-      emit(g, 'miss', { x: e.x, seat: e.owner, n: e.n });
-      return witness(g, e.x, null, e.owner);
+      emit(g, 'miss', { x: e.x, seat: e.owner, n: e.n, gift: !!e.gift });
+      return e.gift || witness(g, e.x, null, e.owner);
     }
   }
 }
@@ -351,7 +352,7 @@ function hit(g, p, e) {
     p.by = seat;
     p.at = g.time;
     emit(g, 'block', at);
-    return witness(g, p.x, null, seat);
+    return e.gift || witness(g, p.x, null, seat);
   }
   const def = PEOPLE[p.type];
   const combo = comboOpen(g, p, seat);
@@ -371,18 +372,18 @@ function hit(g, p, e) {
         flee();
       } else Object.assign(p, { state: 'slip', timer: RULES.policeSlip });
     }
-  } else if (p.type === 'suit' && p.state !== 'angry' && p.state !== 'flee') {
+  } else if (p.type === 'suit' && p.state !== 'angry' && p.state !== 'flee' && !e.gift) {
     Object.assign(p, { state: 'angry', timer: def.shock, target: seat, dir: -away(seat), speed: def.angrySpeed * g.rules.speed });
   } else {
     if (p.state === 'angry') base = def.secondPoints;
     flee();
   }
-  const far = 1 + Math.floor(Math.max(0, Math.abs(p.x - handX(seat))) / RULES.distanceStep);
+  const far = e.gift ? 1 : 1 + Math.floor(Math.max(0, Math.abs(p.x - handX(seat))) / RULES.distanceStep);
   const points = base * far * (combo ? 2 : 1) + (stopped ? RULES.callStopBonus : 0);
   if (combo) g.combos += 1;
   win(g, seat, points);
   emit(g, 'hit', { ...at, points, combo, stopped, last });
-  witness(g, p.x, p, seat);
+  if (!e.gift) witness(g, p.x, p, seat);
 }
 
 function witness(g, x, except, seat) {
@@ -482,8 +483,8 @@ export function unpack(g, s) {
     return p;
   });
   g.air = s.air.map((row) => Object.fromEntries(FLYING.map((f, i) => [f, row[i]])));
-  const mine = g.eggs.filter((e) => e.owner === 1 && !s.events.some((v) => v.seat === 1 && v.n === e.n && v.n));
-  g.eggs = [...mine, ...s.eggs.filter(([owner]) => owner === 0).map(([owner, n, x, y, vx, vy, age]) => ({ owner, n, x, y, vx, vy, age }))];
+  const mine = g.eggs.filter((e) => e.owner === 1 && e.n && !s.events.some((v) => v.seat === 1 && v.n === e.n && v.n));
+  g.eggs = [...mine, ...s.eggs.filter(([owner, n]) => owner === 0 || !n).map(([owner, n, x, y, vx, vy, age]) => ({ owner, n, x, y, vx, vy, age }))];
   if (s.level !== g.level) g.rules = rulesFor(s.level, g.vs);
   Object.assign(g, { time: s.t, score: s.score, level: s.level, levelHits: s.levelHits, over: s.over, combos: s.combos });
   const kept = g.players[1];

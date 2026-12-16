@@ -314,7 +314,7 @@ function toast(text) {
 
 function handle(e) {
   renderer.onEvent(e, game);
-  audio.play(e.type);
+  if (!(e.type === 'miss' && e.gift)) audio.play(e.type); // a dozen at once would only be noise
   if (e.trick) audio.play('trick');
   if (e.type === 'hit' && !calm.matches) {
     freeze = e.last ? 0.09 : 0.045;

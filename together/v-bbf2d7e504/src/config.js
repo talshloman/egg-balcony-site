@@ -61,6 +61,7 @@ export const RULES = Object.freeze({
   ladderTime: 1.4,
   escapeCost: 100, // points for the first escape
   freeEggs: 6, // seconds of eggs without a limit, from the delivery plane
+  spilled: 7, // eggs that fall from it over the street, and hit whoever is below
   escapeStep: 50, // and this much more each time, so running never replaces aiming
 });
 

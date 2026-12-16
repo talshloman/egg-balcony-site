@@ -50,4 +50,10 @@ export function tickDrone(a, near) {
 export function popped(a) {
   if (a.type !== 'drone') Object.assign(a, { state: 'leave', speed: a.speed * 1.5 });
 }
+// The plane's load falls over the whole street. Spread by the plane's number, not
+// by chance, so two players of one seed still get the same flights.
+export const spill = (a, from, to, y) => Array.from({ length: RULES.spilled }, (_, i) => ({
+  x: from + ((i + 0.5 + 0.45 * Math.sin(a.id * 7 + i * 5)) * (to - from)) / RULES.spilled,
+  y: y + 85 + 30 * Math.sin(a.id + i * 3), vx: 0, vy: -20, age: 0, gift: true,
+}));
 export const giveEggs = (me) => Object.assign(me, { free: RULES.freeEggs, reload: 0, eggsLeft: RULES.eggs });

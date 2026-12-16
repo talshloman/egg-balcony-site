@@ -3,17 +3,13 @@ import { airY } from './air.js';
 import { INK, YOLK, WHITE, clamp } from './pen.js';
 
 export function createFlyers(c, pen, calm) {
-  let bits = []; // feathers, falling eggs, a wrecked drone
+  let bits = []; // feathers, a wrecked drone
 
-  // hands: balconies that get eggs from the plane. span: how wide the street is.
-  function onEvent(e, hands, span) {
+  function onEvent(e) {
     if (e.type === 'pop' && e.kind === 'bird') {
       for (let i = 0; i < 7; i++) bits.push({ kind: 'feather', x: e.x, y: e.y, vx: Math.random() * 180 - 90, vy: 40 + Math.random() * 90, size: 5 + Math.random() * 4, rot: Math.random() * 6, t: 0, life: 1.6 });
     }
     if (e.type === 'pop' && e.kind === 'drone') bits.push({ kind: 'wreck', x: e.x, y: e.y, vx: e.from * 60, vy: 120, rot: 0, t: 0, life: 1.5 });
-    if (e.type === 'gift' && !calm.matches) {
-      for (let i = 0; i < 26; i++) bits.push({ kind: 'egg', x: 200 + Math.random() * (span - 400), y: hands[0].y + 55 + Math.random() * 60, vx: 0, vy: -20, t: 0, life: 1.8 });
-    }
   }
 
   function draw(air, T, dt) {
@@ -27,11 +23,7 @@ export function createFlyers(c, pen, calm) {
     f.t += dt;
     c.globalAlpha = clamp((f.life - f.t) * 4);
     c.save();
-    if (f.kind === 'egg') {
-      f.vy -= 500 * dt;
-      f.y += f.vy * dt;
-      pen.egg(f.x, -f.y, Math.PI / 2, 1);
-    } else if (f.kind === 'feather') {
+    if (f.kind === 'feather') {
       f.x += (f.vx * Math.exp(-2 * f.t) + Math.sin(f.t * 7 + f.rot) * 40) * dt;
       f.vy = Math.max(-50, f.vy - 150 * dt);
       f.y += f.vy * dt;
