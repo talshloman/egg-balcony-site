@@ -1,0 +1,228 @@
+/* Bold stops at 700: heavier Segoe UI has no Hebrew and falls back to a serif font. */
+/* only light: phones that darken web pages by themselves would ruin the colours */
+:root { color-scheme: only light; --dir: rtl; --from: right; --ink: #2b2540; --yolk: #ffb703; --paper: #fffdf6; --teal: #1f8a8c; }
+:root[dir=ltr] { --dir: ltr; --from: left; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #5cbfe0; }
+body {
+  font: 600 16px/1.45 system-ui, "Segoe UI", Arial, sans-serif; color: var(--ink);
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; outline: none; }
+
+button {
+  font: inherit; font-weight: 700; color: inherit; background: #fff;
+  border: 3px solid var(--ink); border-radius: 14px; min-height: 46px; padding: 6px 16px;
+  cursor: pointer; touch-action: manipulation; transition: transform .14s cubic-bezier(.23, 1, .32, 1), box-shadow .14s cubic-bezier(.23, 1, .32, 1);
+}
+button:active { transform: translateY(2px); }
+.kb canvas:focus { outline: 4px solid var(--teal); outline-offset: -4px; }
+button:focus-visible { outline: 4px solid var(--teal); outline-offset: 2px; }
+.primary { background: var(--yolk); font-size: 1.3rem; min-height: 58px; padding-inline: 34px; box-shadow: 0 5px 0 var(--ink); }
+.primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+
+/* The building is on the left, so the score sits on the right. */
+#hud {
+  position: fixed; inset: 0; pointer-events: none; direction: ltr;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 0 14px;
+  display: flex; justify-content: flex-end; align-items: flex-start; gap: 10px;
+}
+#hud button { pointer-events: auto; }
+.box {
+  direction: var(--dir); min-width: 200px; background: var(--paper); border: 3px solid var(--ink); border-radius: 16px;
+  padding: 6px 14px 9px; display: grid; grid-template-columns: auto auto; column-gap: 14px; align-items: baseline;
+}
+#score { font-size: 1.7rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+#floor { justify-self: end; }
+#goal { grid-column: 1 / -1; font-size: .85rem; }
+#race { grid-column: 1 / -1; margin-top: 5px; }
+#best { font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bar { grid-column: 1 / -1; height: 8px; margin-top: 4px; border-radius: 8px; background: #d9d5e3; overflow: hidden; }
+#race-bar { background: var(--yolk); }
+.box.gold { background: var(--yolk); }
+.box.gold #race .bar { display: none; }
+#progress { background: var(--teal); }
+#progress, #race-bar { height: 100%; transform-origin: var(--from); transform: scaleX(0); transition: transform .2s; }
+#carton { order: 1; display: grid; grid-template-columns: repeat(3, 17px); gap: 5px; padding: 8px 11px; background: #b9c7a5; }
+#carton i { width: 17px; height: 21px; border-radius: 50% 50% 48% 48% / 60% 60% 42% 42%; background: #fffaf0; border: 2px solid var(--ink); }
+#carton i.used { background: #8e9d79; border-color: #6d7a5c; }
+#carton.free { background: var(--yolk); }
+#carton.loading { animation: wiggle .3s infinite alternate; }
+@keyframes wiggle { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+#btn-pause { order: 2; width: 52px; height: 52px; padding: 0; display: flex; justify-content: center; align-items: center; gap: 6px; }
+#btn-pause i { width: 6px; height: 20px; border-radius: 2px; background: var(--ink); }
+
+@media (max-width: 420px) { .box { min-width: 0; padding-inline: 10px; column-gap: 8px; } }
+
+/* Somebody on the stairs. Part of the top row, so it can never cover the score. */
+#escape {
+  order: -1; margin-left: 21vw; margin-right: auto; width: 190px; flex: 0 1 auto; direction: var(--dir); display: grid; gap: 6px;
+  background: var(--paper); border: 3px solid #d7263d; border-radius: 16px; padding: 8px 10px 10px; text-align: center;
+}
+#escape strong { font-weight: 700; line-height: 1.2; }
+#escape .bar { margin: 0; }
+#escape-bar { height: 100%; background: #d7263d; transform-origin: var(--from); }
+.ways { display: grid; gap: 6px; }
+#escape button { padding-inline: 6px; line-height: 1.15; background: var(--yolk); }
+#escape button:disabled { background: #eceaf0; color: #5b5569; border-color: #8d879b; cursor: default; }
+#escape small { display: block; font-size: .8rem; font-weight: 600; }
+
+.say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#toast {
+  position: fixed; top: 24%; left: 50%; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  background: var(--ink); color: #fff; font-size: 1.4rem; font-weight: 700; padding: 8px 24px; border-radius: 999px;
+  white-space: nowrap; transition: opacity .15s, transform .15s;
+}
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* Percentages of the visible page: phone browsers disagree about vh, and old ones lack dvh. */
+.panel {
+  position: fixed; inset: 8px 0; margin: auto; width: min(480px, calc(100% - 24px));
+  height: -moz-fit-content; height: fit-content; max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain;
+  background: var(--paper); border: 4px solid var(--ink); border-radius: 24px; padding: 20px 26px; text-align: center;
+}
+h1 { font-size: clamp(1.9rem, 7vmin, 2.7rem); line-height: 1.1; font-weight: 700; text-wrap: balance; }
+h2 { font-size: 1.7rem; line-height: 1.2; font-weight: 700; margin-bottom: 8px; }
+.panel ul { list-style: none; padding: 0; margin: 12px 0 18px; display: grid; gap: 8px; text-align: start; }
+.panel li { padding-inline-start: 28px; position: relative; }
+.panel li::before {
+  content: ""; position: absolute; inset-inline-start: 2px; top: 4px; width: 13px; height: 16px;
+  border-radius: 50% 50% 48% 48% / 60% 60% 42% 42%; border: 2px solid var(--ink); background: #fff;
+}
+.row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+.row { align-items: center; }
+.row button { font-size: .9rem; border-width: 2px; padding-inline: 12px; }
+.row a { color: inherit; padding: 12px 6px; }
+.dared #btn-install, .dared #btn-together { display: none; } /* a challenge comes first, and low screens have no room for both */
+a:focus-visible { outline: 4px solid var(--teal); border-radius: 6px; }
+.keys, .hint { font-size: .95rem; margin-top: 12px; }
+@media (pointer: coarse), (max-height: 430px) { .keys { display: none; } }
+.small { font-size: 1.1rem; font-weight: 700; margin-top: 12px; }
+.small:empty { display: none; }
+.hint, .small { text-wrap: balance; }
+.big { font-size: 3.6rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+dl { display: flex; justify-content: center; gap: 26px; margin: 14px 0 18px; }
+dt { font-size: .85rem; }
+dd { font-size: 1.25rem; font-weight: 700; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+.actions button { min-height: 48px; }
+.launch { display: grid; gap: 14px; justify-items: center; }
+#btn-together { display: grid; min-height: 48px; padding: 3px 22px 5px; color: inherit; text-decoration: none; line-height: 1.25; background: #fff; border: 3px solid var(--ink); border-radius: 14px; touch-action: manipulation; }
+#btn-together strong { font-weight: 700; }
+#btn-together small { font-size: .85rem; }
+fieldset { border: 0; padding: 0; display: flex; align-items: center; }
+#dare { display: grid; padding: 6px 16px 8px; border: 3px solid var(--ink); border-radius: 16px; background: #dff5ee; line-height: 1.35; }
+#dare strong { font-size: 1.15rem; font-weight: 700; }
+#dare span { font-weight: 700; }
+#dare small { font-size: .85rem; }
+legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+fieldset label { position: relative; cursor: pointer; }
+fieldset input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+fieldset span { display: grid; place-items: center; min-height: 46px; min-width: 104px; padding: 4px 18px; font-weight: 700; background: #fff; border: 3px solid var(--ink); transition: background-color .15s ease; }
+fieldset label:first-of-type span { border-start-start-radius: 14px; border-end-start-radius: 14px; }
+fieldset label:last-of-type span { border-start-end-radius: 14px; border-end-end-radius: 14px; }
+fieldset label + label span { border-inline-start: 0; }
+#worlds span { min-width: 84px; padding-inline: 12px; }
+#worlds.fresh label:last-of-type input:not(:checked) + span { background: var(--yolk); } /* today's street is still waiting */
+fieldset input:checked + span { background: var(--ink); color: #fff; }
+fieldset input:focus-visible + span { outline: 4px solid var(--teal); outline-offset: 2px; }
+
+/* The first and last screens grow in. Pause opens at once: it is a keyboard action. */
+#start, #over { transition: opacity .25s cubic-bezier(.23, 1, .32, 1), scale .25s cubic-bezier(.23, 1, .32, 1); }
+@starting-style { #start, #over { opacity: 0; scale: .95; } }
+@media (hover: hover) and (pointer: fine) { .primary:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--ink); } .primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); } }
+
+#rotate { display: none; font-size: .95rem; margin-top: 6px; padding: 4px 10px; border-radius: 10px; background: #dff5ee; }
+
+/* Phones held upright. Everything stays playable; the score and the warning get a row each. */
+@media (orientation: portrait) and (max-width: 700px) {
+  #hud { flex-wrap: wrap; align-content: flex-start; gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .box { flex: 1 1 150px; }
+  #escape { order: 9; flex: 1 0 100%; width: auto; margin: 0; }
+  .ways { grid-auto-flow: column; grid-auto-columns: 1fr; }
+  #toast { top: 46%; width: max-content; max-width: calc(100% - 24px); font-size: 1.15rem; line-height: 1.3; white-space: normal; text-wrap: balance; text-align: center; border-radius: 22px; }
+  .panel { padding: 14px 16px; }
+  .panel ul { margin: 10px 0 12px; gap: 5px; font-size: .95rem; line-height: 1.35; }
+  .launch { gap: 10px; }
+  .row, .hint, .small { margin-top: 9px; }
+  .row { gap: 8px 6px; }
+  .row button { padding-inline: 8px; font-size: .85rem; }
+  .row a { padding: 8px 3px; font-size: .9rem; }
+  .hint { font-size: .88rem; line-height: 1.3; }
+  .small { font-size: 1rem; line-height: 1.3; }
+}
+@media (orientation: portrait) and (max-width: 700px) and (max-height: 660px) {
+  .panel { padding: 8px 14px; }
+  h1 { font-size: 1.6rem; }
+  .panel ul { margin: 6px 0 8px; font-size: .88rem; line-height: 1.3; }
+  .row, .hint, .small { margin-top: 5px; }
+  .hint { font-size: .82rem; }
+}
+@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) { #start:not(.dared) #rotate { display: block; } }
+
+/* Phones held sideways, with the browser's own bars taking height. */
+@media (max-height: 430px) and (orientation: landscape) {
+  #hud { padding-top: max(8px, env(safe-area-inset-top)); gap: 8px; }
+  .box { padding: 3px 12px 6px; min-width: 180px; line-height: 1.3; }
+  #score { font-size: 1.4rem; }
+  #race { margin-top: 2px; }
+  #best { font-size: .85rem; }
+  .bar { height: 6px; margin-top: 2px; }
+  #escape { width: 250px; gap: 4px; padding: 5px 8px 7px; }
+  .ways { grid-template-columns: repeat(auto-fit, minmax(6.4em, 1fr)); }
+  #escape button { min-height: 44px; padding-block: 2px; }
+  #toast { top: auto; bottom: 8px; font-size: 1.1rem; padding: 5px 20px; }
+  .panel { padding: 8px 18px; border-radius: 20px; }
+  #start { width: min(820px, calc(100% - 24px)); }
+  #over { width: min(580px, calc(100% - 24px)); }
+  #dare { padding: 2px 12px 4px; font-size: .9rem; line-height: 1.25; }
+  #dare strong { font-size: 1rem; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.3rem; margin-bottom: 2px; }
+  .panel ul { margin: 4px 0; gap: 2px; font-size: .88rem; line-height: 1.3; }
+  #start .launch { gap: 8px; }
+  .row, .small, .hint { margin-top: 5px; }
+  .small { font-size: 1rem; }
+  .hint { font-size: .82rem; line-height: 1.25; }
+  .primary { min-height: 46px; }
+  .row { gap: 6px; }
+  .row button { min-height: 44px; padding-inline: 8px; font-size: .85rem; }
+  .row a { font-size: .9rem; padding-inline: 3px; }
+  .big { font-size: 2.1rem; }
+  dl { margin: 3px 0 8px; }
+}
+/* Sideways there is width to spare: the rules beside the buttons, not above them. */
+@media (max-height: 430px) and (orientation: landscape) and (min-width: 600px) {
+  #start { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: center; }
+  #start > * { grid-column: 1 / -1; }
+  #start .intro { grid-column: 1; grid-row: 1; }
+  #start .launch { grid-column: 2; grid-row: 1; }
+}
+/* The smallest screens: playing alone and with a friend share one line. */
+@media (max-height: 320px) and (orientation: landscape), (orientation: portrait) and (max-width: 700px) and (max-height: 660px) {
+  #start:not(.dared) .launch:has(#btn-together:not([hidden])) { display: grid; grid-template-columns: auto auto; gap: 8px; justify-content: center; }
+  .launch:has(#btn-together:not([hidden])) #worlds { grid-column: 1 / -1; justify-self: center; }
+  .launch #btn-play { padding-inline: 14px; font-size: 1.15rem; }
+  #btn-together { align-content: center; padding-inline: 12px; }
+  #btn-together small { display: none; }
+}
+/* The shortest screens have no height for a second row of small buttons. */
+@media (max-height: 320px) and (orientation: landscape) {
+  .row { gap: 4px; }
+  .row button { padding-inline: 5px; }
+}
+/* The narrowest phones (an old iPhone SE, or a newer one set to larger text). */
+@media (orientation: portrait) and (max-width: 345px) {
+  .panel { padding: 6px 10px; }
+  #start #rotate { display: none !important; }
+  #start .intro ul { font-size: .82rem; line-height: 1.25; gap: 3px; margin: 3px 0 6px; }
+  .launch #btn-play { padding-inline: 8px; font-size: 1.05rem; min-height: 48px; }
+  #btn-together { padding-inline: 8px; font-size: .95rem; }
+  .row { gap: 5px; }
+  .row button { padding-inline: 6px; font-size: .8rem; }
+  .row a { padding-block: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+#from-file { position: fixed; inset: 35% 16px auto; max-width: 480px; margin: auto; padding: 24px; text-align: center; font-size: 1.2rem; background: var(--paper); border: 4px solid var(--ink); border-radius: 24px; }
