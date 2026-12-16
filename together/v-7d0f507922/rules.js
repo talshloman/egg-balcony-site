@@ -20,6 +20,7 @@ export const VERSUS = Object.freeze({
   hurt: 1.2, // seconds of wiping it off
   safe: 8, // and then nobody can throw at them again for a while
   hurry: 10, // the last seconds
+  search: 1.2, // looking around an empty balcony: going back there now is a mistake
   dodge: 0.45, // seconds between the two balconies a player can jump between
 });
 
@@ -89,6 +90,9 @@ export function incoming(g, seat) {
     return Math.abs(e.y + e.vy * t - (WORLD.gravity * t * t) / 2 - (WORLD.handY[me.floor] + 12)) < 66;
   }) ?? null;
 }
+
+// Somebody on the stairs to the very floor this player is on.
+export const hunted = (g, seat) => g.vs && g.people.some((p) => p.state === 'inside' && p.target === seat && p.goal === g.players[seat].floor);
 
 export const isThreat = (p) => p.target >= 0 && ['walk', 'slip', 'angry'].includes(p.state);
 export const intruder = (g, seat) => g.people.find((p) => p.state === 'inside' && p.target === seat) ?? null;
@@ -249,7 +253,7 @@ function hitAir(g, a, e) {
 }
 
 function sendPolice(g, seat, t) {
-  const busy = g.people.filter((p) => p.type === 'police' && (isThreat(p) || p.state === 'inside')).length + g.policeIn.length;
+  const busy = g.people.filter((p) => p.type === 'police' && (isThreat(p) || p.state === 'inside' || p.state === 'search')).length + g.policeIn.length;
   if (busy < RULES.maxPolice) g.policeIn.push({ seat, t });
 }
 
@@ -309,7 +313,7 @@ function hitWall(g, e, seat) {
 }
 
 const comboOpen = (g, p, seat) => !g.vs && p.by === 1 - seat && g.time - p.at < COMBO;
-const canBeHit = (g, p, seat) => p.state === 'flee' ? comboOpen(g, p, seat) : !['slip', 'inside'].includes(p.state) || (p.state === 'slip' && comboOpen(g, p, seat));
+const canBeHit = (g, p, seat) => p.state === 'flee' ? comboOpen(g, p, seat) : !['slip', 'inside', 'search'].includes(p.state) || (p.state === 'slip' && comboOpen(g, p, seat));
 
 function touches(e, p) {
   const def = PEOPLE[p.type];
@@ -409,7 +413,16 @@ function movePerson(g, p, dt) {
   }
   if (p.state === 'inside') {
     p.timer -= dt;
-    if (p.timer <= 0) caught(g, p);
+    if (p.timer > 0) return;
+    if (!g.vs || g.players[p.target].floor === p.goal || g.players[p.target].out > 0) return caught(g, p);
+    Object.assign(p, { state: 'search', timer: VERSUS.search });
+    return emit(g, 'fooled', { seat: p.target });
+  }
+  if (p.state === 'search') {
+    const me = g.players[p.target];
+    if (me.floor === p.goal && me.move <= 0 && !(me.out > 0)) return caught(g, p);
+    p.timer -= dt;
+    if (p.timer <= 0) Object.assign(p, { state: 'leave', dir: away(p.target), x: doorX(p.target), target: -1 });
     return;
   }
   if (p.state === 'angry' && p.timer > 0) {
@@ -423,7 +436,7 @@ function movePerson(g, p, dt) {
     Object.assign(p, { state: 'leave', target: -1, dir: away(p.target) }); // nobody home
     return;
   }
-  Object.assign(p, { state: 'inside', timer: g.rules.climb });
+  Object.assign(p, { state: 'inside', timer: g.rules.climb, goal: g.players[p.target].floor });
   emit(g, 'enter', { seat: p.target, who: p.type });
 }
 
@@ -442,7 +455,7 @@ function caught(g, p) {
 }
 
 // ---------- over the network ----------
-const FIELDS = ['id', 'type', 'x', 'dir', 'speed', 'state', 'timer', 'hits', 'umbrella', 'splats', 'look', 'walked', 'target'];
+const FIELDS = ['id', 'type', 'x', 'dir', 'speed', 'state', 'timer', 'hits', 'umbrella', 'splats', 'look', 'walked', 'target', 'goal'];
 const FLYING = ['id', 'type', 'x', 'y', 'dir', 'speed', 'state', 'timer', 'target', 'age', 'film'];
 const round = (v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v);
 
@@ -450,7 +463,7 @@ const round = (v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v);
 export function pack(g, events, ack) {
   return {
     k: 's', t: round(g.time), score: g.score, level: g.level, levelHits: g.levelHits, over: g.over, ack, events, combos: g.combos,
-    people: g.people.map((p) => FIELDS.map((f) => round(p[f]))),
+    people: g.people.map((p) => FIELDS.map((f) => round(p[f] ?? 0))),
     air: g.air.map((a) => FLYING.map((f) => round(a[f]))),
     eggs: g.eggs.map((e) => [e.owner, e.n, e.x, e.y, e.vx, e.vy, e.age].map(round)),
     players: g.players.map((p) => ({ ...p, reload: round(p.reload), out: round(p.out), gap: round(p.gap), free: round(p.free), hurt: round(p.hurt), safe: round(p.safe), move: round(p.move) })),
@@ -486,7 +499,7 @@ export function coast(g, dt) {
   g.time += dt;
   for (const p of g.people) {
     p.off = (p.off ?? 0) * Math.exp(-9 * dt);
-    const still = ['call', 'slip', 'inside'].includes(p.state) || (p.state === 'angry' && p.timer > 0);
+    const still = ['call', 'slip', 'inside', 'search'].includes(p.state) || (p.state === 'angry' && p.timer > 0);
     p.timer = Math.max(0, p.timer - dt);
     if (still) continue;
     p.x += p.dir * p.speed * dt;
@@ -525,6 +538,7 @@ export function createBot(seat, { error = 0.05, pace = 1, notice = 0, crowd = 1,
   let wait = 1;
   let seen = null; // the last egg thrown at me
   let jumpIn = 0;
+  let heard = 0; // the last one on my stairs
   let alarm = { id: 0, at: 0, off: 0 }; // the intruder being dealt with: noticed when, and how far off the aim still is
   let mine = { floor: 1, move: 0 };
   const solve = (x, y) => {
@@ -541,6 +555,11 @@ export function createBot(seat, { error = 0.05, pace = 1, notice = 0, crowd = 1,
     if (egg && egg !== seen) {
       seen = egg;
       if (rand() < jumpy) jumpIn = 0.25 + rand() * 0.35;
+    }
+    const steps = jumpy ? g.people.find((p) => p.state === 'inside' && p.target === seat && p.goal === mine.floor && p.timer < 1.3) : null;
+    if (steps && steps.id !== heard) {
+      heard = steps.id;
+      if (rand() < jumpy) jumpIn = 0.1 + rand() * 0.6;
     }
     if (jumpIn > 0 && (jumpIn -= dt) <= 0) dodge(g, seat);
     const trouble = saves && !g.vs && intruder(g, 1 - seat);

@@ -182,7 +182,7 @@ export function createRenderer(canvas) {
     for (const st of stains) stain(st, dt);
     stains = stains.filter((st) => st.age < 9);
 
-    const order = people.filter((p) => p.state !== 'inside').sort((a, b) => (a.look % 4) - (b.look % 4) || a.id - b.id);
+    const order = people.filter((p) => p.state !== 'inside' && p.state !== 'search').sort((a, b) => (a.look % 4) - (b.look % 4) || a.id - b.id);
     for (const p of order) cast.person(p, g, dt, T, eye);
     flyers.draw(g.air, T, dt);
     if (aim && !(g.players[0].move > 0)) preview(aim, handYOf(g.players[0]));
@@ -196,9 +196,9 @@ export function createRenderer(canvas) {
   // One balcony with whoever is on it, and whoever is on its stairs.
   function side(g, people, seat, body, aim, dt, eye) {
     const me = g.players[seat];
-    const climbers = people.filter((p) => p.state === 'inside' && p.target === seat);
+    const climbers = people.filter((p) => (p.state === 'inside' || p.state === 'search') && p.target === seat);
     if (climbers.length) scenery.openDoor();
-    for (const p of climbers) scenery.stairwell({ ...p, x: 0, goal: me.floor, timer: (p.timer / g.rules.climb) * RULES.stairs[me.floor] }, T, cast.peek);
+    for (const p of climbers) scenery.stairwell({ ...p, x: 0, goal: g.vs ? p.goal : 1, timer: (p.timer / g.rules.climb) * RULES.stairs[g.vs ? p.goal : 1] }, T, cast.peek);
     if (me.out > 0) return;
     const y = -WORLD.handY[me.floor];
     const move = { kind: me.floor ? 'ladder' : 'rope', time: VERSUS.dodge, from: 1 - me.floor };

@@ -12,13 +12,13 @@ const seatNo = word([0, 1]);
 
 const person = word(Object.keys(PEOPLE));
 const flyer = word(['bird', 'drone', 'plane']);
-const personState = word(['walk', 'slip', 'angry', 'inside', 'call', 'flee', 'leave']);
+const personState = word(['walk', 'slip', 'angry', 'inside', 'search', 'call', 'flee', 'leave']);
 const flyerState = word(['fly', 'film', 'fall', 'leave']);
-const ROW = [(v) => int(v, 1e6), person, num, num, num, personState, num, num, (v) => typeof v === 'boolean', num, num, num, word([-1, 0, 1])];
+const ROW = [(v) => int(v, 1e6), person, num, num, num, personState, num, num, (v) => typeof v === 'boolean', num, num, num, word([-1, 0, 1]), seatNo];
 const FLY = [(v) => int(v, 1e6), flyer, num, num, num, num, flyerState, num, word([-1, 0, 1]), num, num];
 const row = (shape) => (r) => Array.isArray(r) && r.length === shape.length && shape.every((ok, i) => ok(r[i]));
 
-const EVENTS = ['throw', 'back', 'police', 'flight', 'filmed', 'pop', 'gift', 'miss', 'wall', 'save', 'level', 'block', 'hit', 'call', 'enter', 'caught', 'over', 'face', 'hurry', 'dodge'];
+const EVENTS = ['throw', 'back', 'police', 'flight', 'filmed', 'pop', 'gift', 'miss', 'wall', 'save', 'level', 'block', 'hit', 'call', 'enter', 'caught', 'over', 'face', 'hurry', 'dodge', 'fooled'];
 const kindOk = (v) => flyer(v) || person(v);
 const event = (e) => e !== null && typeof e === 'object' && EVENTS.includes(e.type) && Object.entries(e).every(([k, v]) => k === 'type'
   || (k === 'seat' ? seatNo(v) : k === 'kind' || k === 'who' ? kindOk(v) : typeof v === 'boolean' || num(v)));
