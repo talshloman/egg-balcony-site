@@ -1,6 +1,7 @@
 // Anonymous play statistics, sent to Umami Cloud.
 // What goes out: event name, numbers (score, level, seconds, accuracy), who
 // ended the round, plus language, screen size, platform and game version.
+// Once a day: how long since the last day of playing, as a group and never a date.
 // No player id, no cookies, nothing stored on the device for tracking, no free
 // text. Off when there is no website id, on http, or when the player turned it off.
 

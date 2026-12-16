@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-offline="0369549bceb4" lang="he" dir="rtl">
+<html data-offline="9769059a7b25" lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://cloud.umami.is; base-uri 'none'; form-action 'none'">
@@ -97,6 +97,7 @@
 <link rel="modulepreload" href="src/cast.js">
 <link rel="modulepreload" href="src/compat.js">
 <link rel="modulepreload" href="src/config.js">
+<link rel="modulepreload" href="src/daily.js">
 <link rel="modulepreload" href="src/duel.js">
 <link rel="modulepreload" href="src/engine.js">
 <link rel="modulepreload" href="src/flyers.js">
@@ -108,6 +109,7 @@
 <link rel="modulepreload" href="src/render.js">
 <link rel="modulepreload" href="src/scenery.js">
 <link rel="modulepreload" href="src/strings.js">
+<link rel="modulepreload" href="src/weather.js">
 </head>
 <body>
 <canvas id="street" tabindex="0" role="application" aria-label="הרחוב שמתחת למרפסת. חצים מכוונים, רווח זורק, R פותח תבנית חדשה, W ו-S בורחים לקומה אחרת, P עוצר."></canvas>
@@ -154,6 +156,7 @@
         <legend>איפה זורקים?</legend>
         <label><input type="radio" name="world" value="street" checked><span>הרחוב</span></label>
         <label><input type="radio" name="world" value="market"><span>השוק</span></label>
+        <label><input type="radio" name="world" value="daily"><span>היומי</span></label>
       </fieldset>
       <button type="button" id="btn-play" class="primary">יאללה, לזרוק</button>
       <a id="btn-together" href="together/" hidden><strong>להזמין חבר/ה</strong><small>ביחד או אחד נגד השני</small></a>
@@ -194,6 +197,7 @@
     </dl>
     <div class="actions">
       <button type="button" id="btn-again" class="primary">עוד סיבוב</button>
+      <button type="button" id="btn-daily" hidden>הרחוב היומי</button>
       <button type="button" id="btn-share" aria-live="polite" hidden>לשתף ולאתגר</button>
       <button type="button" data-solo hidden>משחק רגיל</button>
     </div>

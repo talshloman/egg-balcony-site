@@ -2,13 +2,13 @@
 // tools/build-web.mjs fills in the list: every file with its SHA-256.
 // A version is stored complete or not at all, so old and new files never mix.
 const FILES = {
- "version": "0369549bceb4",
+ "version": "9769059a7b25",
  "list": {
-  "index.html": "sha256-diLa3uaPIAfZW9aY758dlDFvOOp9qTbG7/vNF+GT93A=",
-  "guide.html": "sha256-0VFdlgERu9gtgnkBnWKNrIyBfu/kY7g7b9QfCHIsN84=",
-  "en.html": "sha256-R5kS+/dYp2h7xQsOVGEqUv/HYDyagCuSwOAssO4uJ/k=",
-  "privacy.html": "sha256-jIUHWrxJ2itKMxht1ndrNFn5n4xc6D8svWunHjdoSTw=",
-  "styles.css": "sha256-DCtMU6IDfgyQHJlIBbqZVY7+9gCVhEoKwMopuqAPZVM=",
+  "index.html": "sha256-h/ui0XS+Ys4ogtZQ2jJyzvO3dT0GvYPmnCPJxPOztr4=",
+  "guide.html": "sha256-Q7FctIMTr7vS2D1xtyujxOVx2LbLeZ6ti0chNrpt1S4=",
+  "en.html": "sha256-uewxRAyGjp0ZUZav7hQ37YCEeNv0TtdxAyCToE+EZ74=",
+  "privacy.html": "sha256-HomK5Q2nNd9RKqDPvI98ZFOWoLC4hSIONg9Uui/e5z8=",
+  "styles.css": "sha256-JBbsUPhcpHYnIgbaYZuXB/YbLP1W8+DIA/B+wfc7yu4=",
   "guide.css": "sha256-TWW0WvHc+nyc8NJ2X5wZ2tATrOaFAZHCV07z09ArCSY=",
   "site.webmanifest": "sha256-BYDkbpuTejPMrdS7XAtGP3KvEPrpBIjopPRaTJdEqeU=",
   "icon.svg": "sha256-XB/2dsUR5q5JlEG07mcZaMfosficMwa4o0d8lAI5ad0=",
@@ -19,23 +19,25 @@ const FILES = {
   "img/escape.jpg": "sha256-alnmIZlu8mvwY5OFNvuYMEicmQGjNlEPv0xTy2XUci8=",
   "img/market.jpg": "sha256-LVbTRCnfGeqBj5QhfeRJALqcTziiOt2XX0/f0ELM+/s=",
   "src/air.js": "sha256-hO0tDc1Ph34Ft4lXs7b6SUEprUnBPR7wLBDVm6zEnAw=",
-  "src/analytics.js": "sha256-YF/EuEitL5aqJXycgo6EftDc5JpV+VS6MSSZANv2DR8=",
+  "src/analytics.js": "sha256-yredUEtpIPTt/cDWfIu5PLB7YpPp6sh8TwgS/BnKBkA=",
   "src/audio.js": "sha256-sLmT2yZVH7wIKrNBP+xKyRzDk9xxYCvQlfa+kjh8bfM=",
   "src/cast.js": "sha256-/HugjJ6v81SCbiUD/5CiDOH09fF1B1fzhslR8Jt0JlQ=",
   "src/compat.js": "sha256-8B4chuBcOAwq4KhPt3g+WmZLHH+iIcDoddzF+stwJqw=",
-  "src/config.js": "sha256-y16AO/0rhmpewzv83WJrBcuIGMAIat2GhyQEh3EHD8o=",
+  "src/config.js": "sha256-a20H7RedJgmeSQiGeIlfGcX+QfcgZfjaRLY6+PtnD0o=",
+  "src/daily.js": "sha256-xTIC33JxCQ7OfZ4ENTuRGDcarWDPK8LmQpR0mK119so=",
   "src/duel.js": "sha256-cX85y7MFBJ49nNAgLnSEj5n0yC2Px+QEOuYE20G7dBc=",
-  "src/engine.js": "sha256-UKoys0Xw8DgakpDk1SP5/qnD28Y9wLYK3WTEBdQq8I0=",
+  "src/engine.js": "sha256-h343x9+vQpXNlDErpLNYe4+Q22PG/ZYmHzcQf5QMnag=",
   "src/flyers.js": "sha256-tP46gJ8nuEGuf9tkzNrJLOJjLlSq6oL7YIt8VIsIGSo=",
   "src/from-file.js": "sha256-bfu2YLKI5hm/gvyUdky+0qfeWrhdoMR5gsEt0ew/pdA=",
   "src/fullscreen.js": "sha256-aKxpB8nbwB8Ro11fCaLXioNOIrtlMgw/Dxw26CljNpM=",
   "src/input.js": "sha256-TvEoOMVv+1yzSOc61l1ReDRe5gs3/ggkIkYltBP5X6U=",
   "src/install.js": "sha256-QzreazjNlMdPqnpGiiCjDhNB7mH7zilmEfo+vlXH/Z0=",
-  "src/main.js": "sha256-zDkiWFY9x/oQdUgJIQrzX6rZlVIXfLpwMLpxWCC96fk=",
+  "src/main.js": "sha256-JSR34zFT4U5c0NR3z3L01jji2WOy1oo4KX6JDUZFZSo=",
   "src/pen.js": "sha256-g/7iNEdulUUNG8+ckSKbLJcNBgLYcqU/5EsqxGBAkXo=",
-  "src/render.js": "sha256-9lcc61yAXldvNNNsNuHhFJb7J3cKDMjsbFChsIluhLg=",
+  "src/render.js": "sha256-PHtJ7G5iNzfOff0l8pevfZ7lo/wgqHUfbk1I5MbicZA=",
   "src/scenery.js": "sha256-DNuDSItDHiC2NUSZadsfov4RW12hlYzpO4NofMam8MY=",
-  "src/strings.js": "sha256-2xvhwCV0kP5IQOe240YtXzLLtRUlIMs2bYpMrIC/PdQ="
+  "src/strings.js": "sha256-MmjJVAFDNU+UcjOkB4tSdK3/KiUONphkso/iH2legxs=",
+  "src/weather.js": "sha256-AHc7OIjRYpSKlR19hrhlLvFdfI8zBlMk8e2nS3/yCMI="
  }
 };
 const NAME = 'egg-balcony-'; // this address is shared with other games: touch only our own

@@ -8,9 +8,11 @@ export const APP = Object.freeze({
   // One Umami website for both games: umamiPath and the egg_ names keep them apart.
   umamiWebsiteId: '3a2d3c02-2d85-4d75-89ab-e1fde1dded01',
   umamiPath: '/egg-balcony',
-  // "Neighbours", two players at once. false: only a first screen opened with
-  // The invitation button; false hides it if the room server (server/room.js) ever has trouble.
+  // "Neighbours", two players at once. false hides the invitation button,
+  // if the room server (server/room.js) ever has trouble.
   together: true,
+  // The daily street. false: the build leaves it out of the public site; on this computer it can still be played.
+  daily: true,
   rooms: 'wss://rooms.egg-balcony.workers.dev',
 });
 
@@ -105,5 +107,34 @@ export function levelRules(level) {
     officers: 1 + (level >= 3 ? 1 : 0) + (level >= 6 ? 1 : 0),
     patrolEvery: level >= 3 ? Math.max(8, 26 - 3 * (level - 3)) : 0, // police without a call
     mix: { granny: level >= 2 ? 0.18 : 0.08, suit: Math.min(0.4, 0.15 + 0.05 * n) },
+  };
+}
+
+// Daily streets: what is different today. Only numbers; daily.js picks the day's twist.
+export const TWISTS = Object.freeze({
+  wind: { wind: 130 }, // pushes eggs sideways, either way
+  grannies: { granny: 0.5 },
+  suits: { suit: 0.5 },
+  rain: { umbrellas: 0.28 }, // share of people who carry one
+  birds: { fly: { bird: 8 }, every: 0.5 },
+  parcels: { fly: { plane: 4 }, every: 0.7 },
+  rush: { spawn: 0.7, speed: 1.06, people: 3 },
+  night: { calls: 0.5, patrol: 13 }, // fewer see you, more officers stroll by
+});
+
+// The rules of a level on a day with a twist.
+export function rulesFor(level, twist) {
+  const r = levelRules(level);
+  if (!twist) return r;
+  const kinds = { ...r.air.kinds };
+  for (const [kind, share] of Object.entries(twist.fly ?? {})) kinds[kind] = Math.max(kinds[kind], share);
+  return {
+    ...r,
+    spawnEvery: r.spawnEvery * (twist.spawn ?? 1),
+    speed: r.speed * (twist.speed ?? 1),
+    callChance: r.callChance * (twist.calls ?? 1),
+    patrolEvery: twist.patrol ? Math.min(twist.patrol, r.patrolEvery || Infinity) : r.patrolEvery,
+    mix: { granny: twist.granny ?? r.mix.granny, suit: twist.suit ?? Math.min(r.mix.suit, 1 - (twist.granny ?? 0)) },
+    air: { ...r.air, kinds, every: r.air.every * (twist.every ?? 1), fresh: twist.fly?.[r.air.fresh] ? null : r.air.fresh },
   };
 }

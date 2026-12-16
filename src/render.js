@@ -6,6 +6,7 @@ import { INK, YOLK, WHITE, clamp, easeOut, spring, createPen, createSprites } fr
 import { createScenery } from './scenery.js';
 import { createCast } from './cast.js';
 import { createFlyers } from './flyers.js';
+import { createWeather } from './weather.js';
 
 const HEAD = 84; // room above the hand for the thrower's head
 const GROUND = 74; // world units of pavement and road below y=0
@@ -18,6 +19,7 @@ export function createRenderer(canvas) {
   const scenery = createScenery(c, pen, sprites);
   const cast = createCast(c, pen, calm, sprites);
   const flyers = createFlyers(c, pen, calm);
+  const weather = createWeather(c, pen);
   const camera = spring(38, 12.3); // critically damped: glides, never overshoots
   const lift = spring(38, 12.3);
   let w = 0;
@@ -141,6 +143,7 @@ export function createRenderer(canvas) {
 
     c.save();
     scenery.sky(g.world, w, h, s, T);
+    weather.sky(g.twist, w, h, s, T);
     c.translate(Math.sin(T * 71) * shake, base + Math.cos(T * 83) * shake * 0.7);
     c.scale(s, s); // from here: x right, y DOWN, pavement at 0
     scenery.backdrop(g.world, view, T);
@@ -153,6 +156,7 @@ export function createRenderer(canvas) {
     }
     puddles = puddles.filter((p) => p.age < 7);
     scenery.building(g.rules.floor, T);
+    weather.shade(g.twist, view);
     const indoors = g.people.filter((p) => p.state === 'inside' || p.state === 'search');
     if (g.people.some((p) => (p.state === 'inside' && p.x > WORLD.stairsX) || (p.dir === 1 && p.x < 200 && (p.state === 'leave' || p.state === 'walk')))) scenery.openDoor();
     for (const p of indoors) scenery.stairwell(p, T, cast.peek);
@@ -168,6 +172,9 @@ export function createRenderer(canvas) {
     for (const p of order) if (!indoors.includes(p)) bubble(p, g);
     effects(dt);
     warning(g);
+    c.restore();
+    c.save();
+    weather.front(g.twist, w, h, s, T);
     c.restore();
   }
 
@@ -209,7 +216,8 @@ export function createRenderer(canvas) {
       const y = from.y + Math.sin(aim.angle) * v * t - (WORLD.gravity * t * t) / 2;
       if (y < 0) break; // only the start of the arc: the rest is the player's skill
       c.globalAlpha = clamp((0.7 - t) * 5);
-      pen.shape('#fff', () => c.arc(from.x + Math.cos(aim.angle) * v * t, -y, Math.max(2.6, 7 - t * 6), 0, 7), 1.8);
+      const x = from.x + Math.cos(aim.angle) * v * t + ((g.twist?.wind ?? 0) * t * t) / 2;
+      pen.shape('#fff', () => c.arc(x, -y, Math.max(2.6, 7 - t * 6), 0, 7), 1.8);
     }
     c.globalAlpha = 1;
   }

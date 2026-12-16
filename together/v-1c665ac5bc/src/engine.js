@@ -1,5 +1,5 @@
 // Game rules only: no DOM, no drawing, no clock. Same seed + same inputs = same game.
-import { WORLD, WORLDS, RULES, PEOPLE, AIR, levelRules } from './config.js';
+import { WORLD, WORLDS, RULES, PEOPLE, AIR, rulesFor } from './config.js';
 import { airY, touchesAir, nextFlight, flightGap, makeFlight, follow, glide, tickDrone, popped, giveEggs } from './air.js';
 
 export function random(seed) {
@@ -16,7 +16,8 @@ export function random(seed) {
 // they throw: two friends in a duel meet the same street.
 const passerBy = (g) => random(Math.imul(g.seed ^ g.passed++, 0x9e3779b1));
 
-export function createGame(seed = 1, world = 'street') {
+// twist: what is special about a daily street, or null
+export function createGame(seed = 1, world = 'street', twist = null) {
   const g = {
     world: WORLDS[world] ? world : 'street',
     seed: seed >>> 0,
@@ -25,7 +26,8 @@ export function createGame(seed = 1, world = 'street') {
     rand: random(seed), // whatever depends on the player: calls, officers
     time: 0,
     level: 1,
-    rules: levelRules(1),
+    twist,
+    rules: rulesFor(1, twist),
     score: 0,
     levelHits: 0,
     eggsLeft: RULES.eggs,
@@ -104,6 +106,20 @@ export function angleTo(dx, dy, power) {
 
 export const awningsOf = (g) => (WORLDS[g.world] ?? WORLDS.street).awnings;
 
+const windOf = (g) => g.twist?.wind ?? 0;
+// The same, leaning into the wind of the day. time: seconds until the egg gets there
+export function aimFor(g, dx, dy, power) {
+  let angle = null;
+  let time = 0;
+  for (let i = 0, reach = dx; i < (windOf(g) ? 8 : 1); i++) {
+    angle = angleTo(Math.max(6, reach), dy, power);
+    if (angle === null) return null;
+    time = Math.max(6, reach) / (Math.cos(angle) * throwSpeed(power));
+    reach = dx - (windOf(g) * time * time) / 2;
+  }
+  return { angle, time };
+}
+
 // Does this throw get to targetX without coming down on an awning first?
 export function clearPath(g, angle, power, targetX) {
   const from = hand(g);
@@ -111,7 +127,7 @@ export function clearPath(g, angle, power, targetX) {
   const vy = Math.sin(angle) * v;
   return awningsOf(g).every((a) => {
     const t = (vy + Math.sqrt(vy * vy + 2 * WORLD.gravity * (from.y - a.y))) / WORLD.gravity;
-    const x = from.x + Math.cos(angle) * v * t;
+    const x = from.x + Math.cos(angle) * v * t + (windOf(g) * t * t) / 2;
     return x < a.x0 || x > a.x1 || x > targetX + 20;
   });
 }
@@ -122,8 +138,9 @@ export function aimAtPoint(g, x, y) {
   const dx = Math.max(6, x - from.x);
   let covered = null;
   for (let power = 0.35; power <= 1.001; power += 0.05) {
-    const angle = angleTo(dx, y - from.y, power);
-    if (angle === null) continue;
+    const found = aimFor(g, dx, y - from.y, power);
+    if (!found) continue;
+    const { angle } = found;
     const aim = { angle, power: Math.min(1, power) };
     if (clearPath(g, angle, aim.power, x)) return aim;
     covered ??= aim;
@@ -214,11 +231,12 @@ function spawn(g, dt) {
   if (g.spawnIn <= 0) {
     const rand = passerBy(g);
     g.spawnIn = r.spawnEvery * (0.6 + rand() * 0.8);
-    if (g.people.filter((p) => p.type !== 'police').length < RULES.maxPeople) {
+    if (g.people.filter((p) => p.type !== 'police').length < RULES.maxPeople + (g.twist?.people ?? 0)) {
       const roll = rand();
       const type = roll < r.mix.granny ? 'granny' : roll < r.mix.granny + r.mix.suit ? 'suit' : 'walker';
       const fromRight = rand() < 0.6;
-      addPerson(g, type, fromRight ? right : -60, fromRight ? -1 : 1, rand);
+      const p = addPerson(g, type, fromRight ? right : -60, fromRight ? -1 : 1, rand);
+      if (g.twist?.umbrellas) p.umbrella ||= rand() < g.twist.umbrellas;
     }
   }
   g.quiet += dt;
@@ -311,6 +329,7 @@ function moveEgg(g, e, dt) {
     e.x += e.vx * h;
     e.y += e.vy * h;
     e.vy -= WORLD.gravity * h;
+    e.vx += windOf(g) * h;
     const awning = above > e.y && awningsOf(g).find((a) => above > a.y && e.y <= a.y && e.x >= a.x0 && e.x <= a.x1);
     if (awning) {
       emit(g, 'awning', { x: e.x, y: awning.y, splat: !!e.bounced });
@@ -501,7 +520,7 @@ function checkLevel(g) {
   const before = g.rules.floor;
   g.level += 1;
   g.levelHits = 0;
-  g.rules = { ...levelRules(g.level), floor: before };
+  g.rules = { ...rulesFor(g.level, g.twist), floor: before };
   g.eggsLeft = RULES.eggs;
   g.reload = 0;
   const { fresh } = g.rules.air; // a new kind shows itself first, once the climb is over
