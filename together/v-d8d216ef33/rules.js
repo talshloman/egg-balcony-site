@@ -29,21 +29,22 @@ const doorX = (seat) => (seat ? W - WORLD.doorX : WORLD.doorX);
 const away = (seat) => (seat ? -1 : 1); // the way out, seen from that building
 const emit = (g, type, data) => g.events.push({ type, ...data });
 
-function rulesFor(level) {
+function rulesFor(level, vs) {
   const r = levelRules(level);
   return {
     ...r,
     quota: 10 + 4 * level,
     spawnEvery: r.spawnEvery * 0.8, // two are throwing
     patrolEvery: Math.max(3, 14 - 1.2 * level), // officers come without a call, so there is always somebody to save
-    climb: Math.max(2.6, 4.6 - 0.2 * level), // seconds on the stairs: the neighbour's chance
+    // Seconds on the stairs. Together it is the friend's chance to save; a rival has to run, which takes less.
+    climb: vs ? Math.max(2.6, 4.6 - 0.2 * level) : Math.max(3.4, 5.6 - 0.2 * level),
   };
 }
 
 export function createTogether(seed, vs = false) {
   const g = {
     vs, hurried: false,
-    rand: random(seed), time: 0, level: 1, rules: rulesFor(1), score: 0, levelHits: 0,
+    rand: random(seed), time: 0, level: 1, rules: rulesFor(1, vs), score: 0, levelHits: 0,
     people: [], air: [], airIn: 0, airFirst: null, eggs: [], events: [], policeIn: [], spawnIn: 0.5, patrolIn: 9, nextFor: random(seed ^ 5)() < 0.5 ? 0 : 1, nextId: 1, over: false,
     players: [0, 1].map(() => ({ eggsLeft: RULES.eggs, reload: 0, gap: 0, out: 0, free: 0, hits: 0, saves: 0, caught: 0, points: 0, faces: 0, hurt: 0, safe: 0, floor: 1, move: 0 })),
     combos: 0,
@@ -332,7 +333,7 @@ function win(g, seat, points) {
 function levelUp(g) {
   g.level += 1;
   g.levelHits = 0;
-  g.rules = rulesFor(g.level);
+  g.rules = rulesFor(g.level, g.vs);
   const { fresh } = g.rules.air;
   if (fresh) {
     g.airIn = 2 + g.rules.air.every;
@@ -483,7 +484,7 @@ export function unpack(g, s) {
   g.air = s.air.map((row) => Object.fromEntries(FLYING.map((f, i) => [f, row[i]])));
   const mine = g.eggs.filter((e) => e.owner === 1 && !s.events.some((v) => v.seat === 1 && v.n === e.n && v.n));
   g.eggs = [...mine, ...s.eggs.filter(([owner]) => owner === 0).map(([owner, n, x, y, vx, vy, age]) => ({ owner, n, x, y, vx, vy, age }))];
-  if (s.level !== g.level) g.rules = rulesFor(s.level);
+  if (s.level !== g.level) g.rules = rulesFor(s.level, g.vs);
   Object.assign(g, { time: s.t, score: s.score, level: s.level, levelHits: s.levelHits, over: s.over, combos: s.combos });
   const kept = g.players[1];
   g.players = s.players;
