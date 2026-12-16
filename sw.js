@@ -2,10 +2,11 @@
 // tools/build-web.mjs fills in the list: every file with its SHA-256.
 // A version is stored complete or not at all, so old and new files never mix.
 const FILES = {
- "version": "9769059a7b25",
+ "version": "1f5a76fbab0c",
  "list": {
-  "index.html": "sha256-h/ui0XS+Ys4ogtZQ2jJyzvO3dT0GvYPmnCPJxPOztr4=",
-  "guide.html": "sha256-Q7FctIMTr7vS2D1xtyujxOVx2LbLeZ6ti0chNrpt1S4=",
+  "index.html": "sha256-zE00bsNxu0weOdVc6J1LpWyc0u/Xpy8GaTNzGZ6RvLQ=",
+  "guide.html": "sha256-KFk0HFdnr/uIwBdfLHBIdKIg8HkEK+zcW0BwruSr+kc=",
+  "two-players.html": "sha256-4Ub0SfcEligjgjz2pG+Ur6GMKVOVbAwWxtD4mmvOBcc=",
   "en.html": "sha256-uewxRAyGjp0ZUZav7hQ37YCEeNv0TtdxAyCToE+EZ74=",
   "privacy.html": "sha256-HomK5Q2nNd9RKqDPvI98ZFOWoLC4hSIONg9Uui/e5z8=",
   "styles.css": "sha256-JBbsUPhcpHYnIgbaYZuXB/YbLP1W8+DIA/B+wfc7yu4=",
@@ -18,6 +19,7 @@ const FILES = {
   "apple-touch-icon.png": "sha256-k5YnOcymBbz8/YPHpabp0TQ06bTdF9LuaChqJjCR0Ek=",
   "img/escape.jpg": "sha256-alnmIZlu8mvwY5OFNvuYMEicmQGjNlEPv0xTy2XUci8=",
   "img/market.jpg": "sha256-LVbTRCnfGeqBj5QhfeRJALqcTziiOt2XX0/f0ELM+/s=",
+  "img/two.jpg": "sha256-IrTiuWW0X7i50IrJnILSczC1KLBqsomWmkEpgs/Ybek=",
   "src/air.js": "sha256-hO0tDc1Ph34Ft4lXs7b6SUEprUnBPR7wLBDVm6zEnAw=",
   "src/analytics.js": "sha256-yredUEtpIPTt/cDWfIu5PLB7YpPp6sh8TwgS/BnKBkA=",
   "src/audio.js": "sha256-sLmT2yZVH7wIKrNBP+xKyRzDk9xxYCvQlfa+kjh8bfM=",

@@ -298,7 +298,6 @@ function handle(e) {
   if (e.type !== 'over') audio.play(sound);
   if (e.type === 'hit' && e.combo) audio.play('trick');
   if (g.vs) return handleVersus(e);
-  if (e.type === 'enter') toast(e.seat ? 'עולים אל החבר! זרקו על העיגול!' : 'עולים אליך! רק החבר יכול להציל');
   if (e.type === 'save') toast(e.seat ? 'החבר הציל אותך!' : 'הצלת את החבר!');
   if (e.type === 'flight' && e.kind === 'drone') {
     toast(e.seat ? 'רחפן משטרה בדרך אל החבר! הפילו אותו' : 'רחפן משטרה בדרך אליך! הפילו אותו');
@@ -381,6 +380,14 @@ function hud(me) {
   $('progress').style.transform = `scaleX(${Math.min(1, g.levelHits / g.rules.quota)})`;
   carton(me);
 }
+// Friends: what to do about whoever is on the stairs, for as long as it can still be done.
+function rescue(v) {
+  if (v.vs || screen !== 'play' || v.players[0].out > 0) return '';
+  const at = (seat) => v.people.some((p) => p.state === 'inside' && p.target === seat);
+  if (at(1)) return 'עולים אל החבר! זרקו על העיגול!';
+  if (!at(0)) return '';
+  return v.players[1].out > 0 ? 'עולים אליך, והחבר עוד לא חזר!' : 'עולים אליך! רק החבר יכול להציל';
+}
 function carton(me) {
   $('carton').classList.toggle('free', me.free > 0);
   const label = me.free > 0 ? 'ביצים בלי הגבלה' : me.reload > 0 ? 'פותח תבנית חדשה' : `נשארו ${me.eggsLeft} ביצים. לחיצה פותחת תבנית חדשה`;
@@ -425,6 +432,7 @@ function frame(now) {
   $('btn-dodge').hidden = !v.vs || screen !== 'play';
   renderer.draw(v, screen === 'play' ? dt : 0, screen === 'play' && !me.out ? input.aim() : null);
   if (screen !== 'start') hud(me);
+  put('sign', rescue(v));
   requestAnimationFrame(frame);
 }
 
